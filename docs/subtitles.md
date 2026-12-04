@@ -36,7 +36,9 @@ If you are unsure why a subtitle is being selected or ignored, use the `--print-
 ./scripts/jellyfin_converter.sh --print-subtitles /path/to/video.mkv
 ```
 
-Output format (pipe-separated):
+Output format (pipe-separated). In internal subtitle titles, `%` and `|`
+are shown as `%25` and `%7C` so they cannot split a row. This is diagnostic
+escaping only; conversion still uses its existing output track naming.
 ```
 DEBUG: Subtitle Inventory & Plan
 Source: /path/to/video.mkv
