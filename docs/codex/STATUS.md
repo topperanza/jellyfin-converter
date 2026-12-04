@@ -1,6 +1,18 @@
 # Codex Run Status
 
-_Last updated: 2026-11-20_
+_Last updated: 2026-12-03_
+
+## Internal subtitle title delimiter regression (2026-12-03)
+
+On main at `4bbac89`, an embedded subtitle title containing a pipe could shift
+the disposition fields and abort selection. Encode the title field in the
+diagnostic record and compare the internal probe's flags as literal values.
+Both the batched and fallback probes now keep a forced Russian SubRip track with
+a pipe and percent in its title. The real CLI mapped input 0:1 to output 0:1
+with `forced=1`; independent ffprobe confirmed a 1.000-second H.264 Matroska output,
+and the input SHA-256 stayed unchanged. Focused, fast, changed and full checks
+passed on Linux (FFmpeg 7.1.5). macOS CI remains to run. This closes only the
+title regression, not the broader MILESTONE-1A matrix.
 
 ## Local regression fix (2026-11-20)
 

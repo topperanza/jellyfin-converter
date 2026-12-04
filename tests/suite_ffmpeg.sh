@@ -231,3 +231,33 @@ test_plan_real_ffprobe_fallback_keeps_forced_subtitle() (
   plan="$(build_subtitle_plan "$fixture" "$video_probe")" || fail "Fallback with video-only batched data failed"
   assert_eq "$expected_plan" "$plan"
 )
+
+test_plan_title_delimiter_preserves_forced_subtitle() (
+  if ! type -P ffmpeg >/dev/null || ! type -P ffprobe >/dev/null; then
+    echo "SKIP: subtitle title delimiter test requires ffmpeg and ffprobe"
+    return 0
+  fi
+
+  unset -f ffprobe
+  source "scripts/lib/media_filters.sh"
+
+  local tmp fixture raw batched plan
+  tmp="$(mktemp -d)" || fail "Could not create fixture directory"
+  trap 'rm -rf "$tmp"' EXIT
+  fixture="$tmp/sample.mkv"
+  printf '1\n00:00:00,000 --> 00:00:00,800\nSynthetic subtitle\n' >"$tmp/caption.srt"
+  command ffmpeg -nostdin -v error -f lavfi -i 'color=s=32x32:r=1:d=1' \
+    -i "$tmp/caption.srt" -map 0:v -map 1:s -c:v mpeg4 -c:s srt \
+    -metadata:s:s:0 language=rus -metadata:s:s:0 'title=Russian | 100% nouns' \
+    -disposition:s:0 forced "$fixture" || fail "Could not mux synthetic subtitle fixture"
+
+  local SUB_LANGS=eng,ita
+  plan="$(build_subtitle_plan "$fixture")" || fail "Fallback subtitle planning failed"
+  assert_eq 'int|1|rus|1|subrip|0' "$plan" "Forced Russian subtitle was lost in the fallback plan"
+
+  batched="$(probe_file "$fixture")" || fail "Could not probe synthetic fixture"
+  plan="$(build_subtitle_plan "$fixture" "$batched")" || fail "Batched subtitle planning failed"
+  assert_eq 'int|1|rus|1|subrip|0' "$plan" "Forced Russian subtitle was lost in the batched plan"
+  raw="$(probe_internal_subs "$fixture")"
+  assert_eq '1|subrip|rus|Russian %7C 100%25 nouns|0|1|0' "$raw"
+)

@@ -87,6 +87,9 @@ probe_internal_subs_from_data() {
       lang=$(probe_get_stream_val "$probe_data" "$ordinal" "tags.language")
       local title
       title=$(probe_get_stream_val "$probe_data" "$ordinal" "tags.title")
+      # Keep free-form metadata within its own field in the pipe-delimited record.
+      title="${title//%/%25}"
+      title="${title//|/%7C}"
       local is_default
       is_default=$(probe_get_stream_val "$probe_data" "$ordinal" "disposition.default")
       local is_forced
@@ -597,9 +600,9 @@ build_subtitle_plan() {
       local mapped_lang; mapped_lang="$(map_lang "$lang")"
       [[ -z "$mapped_lang" ]] && mapped_lang="$(normalize_lang "$lang")"
       local is_comm=0; is_commentary_title "$title" && is_comm=1
-      local is_forced=0; [[ "${forced:-0}" -eq 1 ]] && is_forced=1
-      local is_sdh=0; [[ "${sdh:-0}" -eq 1 ]] && is_sdh=1
-      local is_def=0; [[ "${def:-0}" -eq 1 ]] && is_def=1
+      local is_forced=0; [[ "$forced" == "1" ]] && is_forced=1
+      local is_sdh=0; [[ "$sdh" == "1" ]] && is_sdh=1
+      local is_def=0; [[ "$def" == "1" ]] && is_def=1
       
       # source|id|lang|forced|sdh|commentary|codec|default
       combined_list+="int|${idx}|${mapped_lang}|${is_forced}|${is_sdh}|${is_comm}|${codec}|${is_def}"$'\n'
