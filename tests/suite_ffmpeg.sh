@@ -261,3 +261,54 @@ test_plan_title_delimiter_preserves_forced_subtitle() (
   raw="$(probe_internal_subs "$fixture")"
   assert_eq '1|subrip|rus|Russian %7C 100%25 nouns|0|1|0' "$raw"
 )
+
+test_cli_subtitle_tie_break_is_stable() (
+  if ! type -P ffmpeg >/dev/null || ! type -P ffprobe >/dev/null; then
+    echo "SKIP: subtitle tie-break test requires ffmpeg and ffprobe"
+    return 0
+  fi
+
+  local tmp fixture before after run output mapping subtitle
+  tmp="$(mktemp -d)" || fail "Could not create fixture directory"
+  trap 'rm -rf "$tmp"' EXIT
+  mkdir "$tmp/input" || fail "Could not create input directory"
+  fixture="$tmp/input/sample.mkv"
+  printf '1\n00:00:00,000 --> 00:00:00,800\nFirst embedded subtitle\n' >"$tmp/first.srt"
+  printf '1\n00:00:00,000 --> 00:00:00,800\nSecond embedded subtitle\n' >"$tmp/second.srt"
+  printf '1\n00:00:00,000 --> 00:00:00,800\nItalian subtitle\n' >"$tmp/italian.srt"
+  printf '1\n00:00:00,000 --> 00:00:00,800\nSidecar subtitle\n' >"$tmp/input/sample.eng.srt"
+  command ffmpeg -nostdin -v error -f lavfi -i 'color=s=32x32:r=1:d=1' \
+    -i "$tmp/first.srt" -i "$tmp/second.srt" -i "$tmp/italian.srt" \
+    -map 0:v -map 1:s -map 2:s -map 3:s -c:v mpeg4 -c:s srt \
+    -metadata:s:s:0 language=eng -metadata:s:s:0 'title=Embedded first' \
+    -metadata:s:s:1 language=eng -metadata:s:s:1 'title=Embedded second' \
+    -metadata:s:s:2 language=ita -metadata:s:s:2 'title=Italian normal' \
+    -disposition:s:0 0 -disposition:s:1 0 -disposition:s:2 0 \
+    "$fixture" || fail "Could not mux synthetic subtitle fixture"
+  before="$(cksum "$fixture" "$tmp/input/sample.eng.srt")" || fail "Could not checksum inputs"
+
+  # With no external preference, the English sidecar and embedded tracks tie.
+  # The first embedded stream should win; Italian should be mapped after English.
+  for run in 1 2; do
+    if ! env LC_ALL=C SUB_LANGS=eng,ita PREFER_EXTERNAL_SUBS=0 PREFER_SDH=0 \
+      MARK_NORMAL_SUB_DEFAULT=0 DELETE=0 DELETE_SIDECARS=0 HW_ACCEL=none PARALLEL=1 \
+      PROFILE=jellyfin-1080p OUTROOT="$tmp/out-$run" LOG_DIR="$tmp/log-$run" \
+      ./run.sh --no-dry-run "$tmp/input" >"$tmp/cli-$run.log" 2>&1; then
+      cat "$tmp/cli-$run.log"
+      fail "CLI conversion $run failed"
+    fi
+    output="$tmp/out-$run/sample.mkv"
+    [[ -s "$output" ]] || { cat "$tmp/cli-$run.log"; fail "Missing CLI output $run"; }
+    mapping="$(command ffprobe -v error -select_streams s \
+      -show_entries stream=index,codec_name:stream_tags=language -of flat "$output")" ||
+      fail "Could not probe CLI output $run"
+    assert_eq $'streams.stream.0.index=1\nstreams.stream.0.codec_name="subrip"\nstreams.stream.0.tags.language="eng"\nstreams.stream.1.index=2\nstreams.stream.1.codec_name="subrip"\nstreams.stream.1.tags.language="ita"' \
+      "$mapping" "Unexpected subtitle selection or order in CLI output $run: $mapping"
+    subtitle="$(command ffmpeg -nostdin -v error -i "$output" -map 0:s:0 -f srt -)" ||
+      fail "Could not read the selected English subtitle in output $run"
+    assert_contains "$subtitle" "First embedded subtitle" "Incorrect English subtitle won in output $run"
+  done
+
+  after="$(cksum "$fixture" "$tmp/input/sample.eng.srt")" || fail "Could not recheck inputs"
+  assert_eq "$before" "$after" "CLI conversion changed an input"
+)
