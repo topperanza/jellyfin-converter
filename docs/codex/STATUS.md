@@ -2,6 +2,20 @@
 
 _Last updated: 2026-12-06_
 
+## MILESTONE-1B: M1-C05 unknown-language subtitles (2026-12-06)
+
+`./tests/run.sh tests/suite_ffmpeg.sh` converts two generated inputs with
+the same cues in different orders. Both keep the tagged English cue first,
+retain the untagged forced cue, and drop the untagged normal cue even when
+its title says English. ffprobe verifies the forced flag and both selected
+payloads identify the correct input; input checksums are unchanged. C06 and
+C07 remain open.
+
+## MILESTONE-1A closure
+
+C01–C04 landed in PRs #68–#71. Linux/macOS CI #185 and packaging dry run
+#81 passed on main at `8f447e7`. The follow-up tranche covers C05–C07.
+
 ## MILESTONE-1A: M1-C04 commentary and SDH coverage (2026-12-06)
 
 `./tests/run.sh tests/suite_ffmpeg.sh` converts a generated Matroska with
@@ -63,21 +77,18 @@ The forced-subtitle fallback fix passed local verification on `fix/ffprobe-force
 
 
 ## Planning refresh (2026-03-14)
-- Reconfirmed actual milestone position: **MILESTONE-1 complete**, **MILESTONE-1A active**.
+- Reconfirmed actual milestone position: **MILESTONE-1 complete**, **MILESTONE-1A active at that checkpoint**.
 - Narrowed the next implementation pass to one reviewable M1A slice covering only M1-C01..M1-C04 (deterministic ordering, mixed-language forced/normal behavior, external/internal precedence, commentary/SDH determinism).
 - Preserved control-plane and validation order: targeted suites first, then `bash scripts/check-fast.sh`, then `bash scripts/check-changed.sh HEAD~1`, and `bash scripts/check-full.sh` only if justified by changed runtime breadth/risk.
 - Kept `docs/project-files/*` as downstream-only (no blocking updates expected unless milestone scope/workflow materially changes).
 
 ## Current milestone
-- ID: MILESTONE-1A
-- Title: Runtime implementation — mapping confidence tranche 1
-- Goal: implement and validate matrix cases M1-C01..M1-C04 using targeted runtime/test updates only.
-- Completion criteria: C01..C04 pass with explicit command + matrix evidence in status/checkpoint artifacts.
+- ID: MILESTONE-1B
+- Goal: qualify C05–C07 through the CLI; next check C06 audio/subtitle mapping.
 
 ## Last completed milestone
-- ID: MILESTONE-1
-- Goal: ratify the high-risk runtime validation contract before runtime code changes.
-- Gate result: **Pass (planning contract complete, implementation deferred by design).**
+- ID: MILESTONE-1A
+- Gate result: **Pass (C01–C04 verified in generated CLI conversions).**
 
 ## Files touched in MILESTONE-1
 - `docs/codex/PLAN.md`
@@ -120,8 +131,8 @@ The forced-subtitle fallback fix passed local verification on `fix/ffprobe-force
 - Residual risks: uncovered matrix cases/flaky or non-deterministic signals.
 
 ## Known risks / follow-ups
-- M1-C05..M1-C07 may require additional targeted tests after tranche-1 runtime changes; carry as explicit follow-ups if not fully closed in MILESTONE-1A.
+- C06 and C07 remain open in MILESTONE-1B.
 - Preserve representative-matrix discipline to avoid broad, non-v1 test-surface expansion.
 
 ## Next step
-- Execute `MILESTONE-1A` runtime implementation for M1-C01..M1-C04 only, using the ratified entrypoint ordering and evidence schema.
+- Continue `MILESTONE-1B` with C06 audio/subtitle mapping, then C07 disposition verification.

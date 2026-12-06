@@ -83,6 +83,11 @@ Milestone closure rule: milestone completion is determined by the milestone cont
 - **Completion criteria:** C01..C04 pass with explicit evidence in status/checkpoint; any remaining C05..C07 gaps are clearly tracked as follow-up runtime tranches.
 - **Risks / rollback:** regressions in existing subtitle policy; rollback via targeted revert of tie-break/mapping delta and re-run targeted suites.
 
+### Milestone 1B (ID: MILESTONE-1B) — Runtime verification: mapping confidence tranche 2
+- **Objective:** Qualify the remaining C05–C07 mapping cases with generated media and the canonical CLI.
+- **Scope:** Undetermined subtitle languages (C05), audio/subtitle mapping (C06), and forced/default/none dispositions (C07). Keep current policy unless a reproducible defect requires a focused fix.
+- **Completion criteria:** Targeted end-to-end checks prove the selected tracks, ordering, and metadata on Linux and macOS; record the exact evidence and keep originals unchanged.
+
 ### Milestone 2 (ID: MILESTONE-2) — Thin local GUI over canonical runtime
 - **Objective:** Keep GUI framing/operator flow aligned with CLI canonical behavior.
 - **Scope / files:** runtime + docs touched by GUI/runtime interface alignment.
