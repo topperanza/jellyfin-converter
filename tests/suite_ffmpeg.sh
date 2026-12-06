@@ -312,3 +312,44 @@ test_cli_subtitle_tie_break_is_stable() (
   after="$(cksum "$fixture" "$tmp/input/sample.eng.srt")" || fail "Could not recheck inputs"
   assert_eq "$before" "$after" "CLI conversion changed an input"
 )
+
+test_cli_preserves_forced_sidecar_outside_wanted_languages() (
+  if ! type -P ffmpeg >/dev/null || ! type -P ffprobe >/dev/null; then
+    echo "SKIP: mixed-language subtitle test requires ffmpeg and ffprobe"
+    return 0
+  fi
+
+  local tmp fixture sidecar output before after mapping forced_subtitle
+  tmp="$(mktemp -d)" || fail "Could not create fixture directory"
+  trap 'rm -rf "$tmp"' EXIT
+  mkdir "$tmp/input" || fail "Could not create input directory"
+  fixture="$tmp/input/mixed.mkv"
+  sidecar="$tmp/input/mixed.rus.forced.srt"
+  printf '1\n00:00:00,000 --> 00:00:00,800\nEmbedded normal subtitle\n' >"$tmp/normal.srt"
+  printf '1\n00:00:00,000 --> 00:00:00,800\nForced Russian sidecar\n' >"$sidecar"
+  command ffmpeg -nostdin -v error -f lavfi -i 'color=s=32x32:r=1:d=1' \
+    -i "$tmp/normal.srt" -map 0:v -map 1:s -map 1:s -map 1:s -c:v mpeg4 -c:s srt \
+    -metadata:s:s:0 language=eng -metadata:s:s:1 language=ita -metadata:s:s:2 language=rus \
+    -disposition:s:0 0 -disposition:s:1 0 -disposition:s:2 0 \
+    "$fixture" || fail "Could not mux mixed-language fixture"
+  before="$(cksum "$fixture" "$sidecar")" || fail "Could not checksum inputs"
+
+  if ! env LC_ALL=C SUB_LANGS=eng,ita PREFER_SDH=0 MARK_NORMAL_SUB_DEFAULT=0 \
+    DELETE=0 DELETE_SIDECARS=0 HW_ACCEL=none PARALLEL=1 PROFILE=jellyfin-1080p \
+    OUTROOT="$tmp/out" LOG_DIR="$tmp/logs" ./run.sh --no-dry-run "$tmp/input" >"$tmp/cli.log" 2>&1; then
+    cat "$tmp/cli.log"
+    fail "Mixed-language CLI conversion failed"
+  fi
+  output="$tmp/out/mixed.mkv"
+  [[ -s "$output" ]] || { cat "$tmp/cli.log"; fail "Missing mixed-language CLI output"; }
+  mapping="$(command ffprobe -v error -select_streams s \
+    -show_entries stream_tags=language:stream_disposition=forced -of csv=p=0 "$output")" ||
+    fail "Could not probe mixed-language CLI output"
+  assert_eq $'0,eng\n0,ita\n1,rus' "$mapping" "Unexpected subtitle languages or forced flags: $mapping"
+
+  forced_subtitle="$(command ffmpeg -nostdin -v error -i "$output" -map 0:s:2 -f srt -)" ||
+    fail "Could not decode the forced Russian subtitle"
+  assert_contains "$forced_subtitle" "Forced Russian sidecar" "Wrong Russian subtitle retained"
+  after="$(cksum "$fixture" "$sidecar")" || fail "Could not recheck inputs"
+  assert_eq "$before" "$after" "Mixed-language conversion changed an input"
+)
