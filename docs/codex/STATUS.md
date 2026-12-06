@@ -1,6 +1,15 @@
 # Codex Run Status
 
-_Last updated: 2026-12-03_
+_Last updated: 2026-12-06_
+
+## MILESTONE-1A: M1-C01 CLI tie-break coverage (2026-12-06)
+
+`./tests/run.sh tests/suite_ffmpeg.sh` exercises two conversions of a generated
+Matroska file with two equal-priority English tracks, an equal-priority English
+sidecar, and an Italian track. ffprobe verifies English then Italian in both
+outputs, and the decoded English caption identifies the first embedded track
+as the winner. The test verifies both input checksums are unchanged. This
+covers C01 only; it does not close MILESTONE-1A.
 
 ## Internal subtitle title delimiter regression (2026-12-03)
 
@@ -11,7 +20,8 @@ Both the batched and fallback probes now keep a forced Russian SubRip track with
 a pipe and percent in its title. The real CLI mapped input 0:1 to output 0:1
 with `forced=1`; independent ffprobe confirmed a 1.000-second H.264 Matroska output,
 and the input SHA-256 stayed unchanged. Focused, fast, changed and full checks
-passed on Linux (FFmpeg 7.1.5). macOS CI remains to run. This closes only the
+passed on Linux (FFmpeg 7.1.5). PR #67 was squash-merged; Linux, macOS and
+packaging passed on main (CI #173, Release Dry Run #73). This closes only the
 title regression, not the broader MILESTONE-1A matrix.
 
 ## Local regression fix (2026-11-20)
