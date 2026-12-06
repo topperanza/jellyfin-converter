@@ -418,3 +418,53 @@ test_cli_requires_bitmap_opt_in_and_prefers_text() (
   assert_eq "$video_crc" "$(cksum "$fixture")" "Conversion changed the video input"
   assert_eq "$sidecar_crc" "$(cksum "$sidecar")" "Conversion changed the sidecar input"
 )
+
+test_cli_prefers_requested_sdh_and_retains_commentary() (
+  if ! type -P ffmpeg >/dev/null || ! type -P ffprobe >/dev/null; then
+    echo "SKIP: commentary/SDH test requires ffmpeg and ffprobe"
+    return 0
+  fi
+
+  local tmp fixture before preference expected output tracks commentary primary
+  tmp="$(mktemp -d)" || fail "Could not create fixture directory"
+  trap 'rm -rf "$tmp"' EXIT
+  mkdir "$tmp/input" || fail "Could not create input directory"
+  fixture="$tmp/input/commentary.mkv"
+  printf '1\n00:00:00,000 --> 00:00:00,800\nStandard English cue\n' >"$tmp/standard.srt"
+  printf '1\n00:00:00,000 --> 00:00:00,800\nSDH English cue\n' >"$tmp/sdh.srt"
+  printf '1\n00:00:00,000 --> 00:00:00,800\nRussian commentary cue\n' >"$tmp/commentary.srt"
+  command ffmpeg -nostdin -v error -f lavfi -i 'color=s=32x32:r=1:d=1' \
+    -i "$tmp/standard.srt" -i "$tmp/sdh.srt" -i "$tmp/commentary.srt" \
+    -map 0:v -map 1:s -map 2:s -map 3:s -c:v mpeg4 -c:s srt \
+    -metadata:s:s:0 language=eng -metadata:s:s:1 language=eng \
+    -metadata:s:s:2 language=rus -metadata:s:s:2 'title=Director commentary' \
+    -disposition:s:0 0 -disposition:s:1 hearing_impaired -disposition:s:2 0 \
+    "$fixture" || fail "Could not mux commentary/SDH fixture"
+  before="$(cksum "$fixture")" || fail "Could not checksum the input"
+
+  for preference in 0 1; do
+    expected="Standard English cue"
+    [[ "$preference" == 0 ]] || expected="SDH English cue"
+    if ! env LC_ALL=C SUB_LANGS=eng,ita PREFER_SDH="$preference" MARK_NORMAL_SUB_DEFAULT=1 \
+      DELETE=0 DELETE_SIDECARS=0 HW_ACCEL=none PARALLEL=1 PROFILE=jellyfin-1080p \
+      OUTROOT="$tmp/out-$preference" LOG_DIR="$tmp/log-$preference" \
+      ./run.sh --no-dry-run "$tmp/input" >"$tmp/cli-$preference.log" 2>&1; then
+      cat "$tmp/cli-$preference.log"
+      fail "Commentary/SDH CLI conversion failed with PREFER_SDH=$preference"
+    fi
+    output="$tmp/out-$preference/commentary.mkv"
+    [[ -s "$output" ]] || { cat "$tmp/cli-$preference.log"; fail "Missing commentary/SDH output"; }
+    tracks="$(command ffprobe -v error -select_streams s \
+      -show_entries stream_tags=language:stream_disposition=default -of csv=p=0 "$output")" ||
+      fail "Could not probe commentary/SDH output"
+    assert_eq $'0,rus\n1,eng' "$tracks" "Unexpected languages or default flags: $tracks"
+    commentary="$(command ffmpeg -nostdin -v error -i "$output" -map 0:s:0 -f srt -)" ||
+      fail "Could not decode the commentary subtitle"
+    primary="$(command ffmpeg -nostdin -v error -i "$output" -map 0:s:1 -f srt -)" ||
+      fail "Could not decode the primary subtitle"
+    assert_contains "$commentary" "Russian commentary cue" "Commentary was not retained"
+    assert_contains "$primary" "$expected" "Unexpected primary subtitle for PREFER_SDH=$preference"
+  done
+
+  assert_eq "$before" "$(cksum "$fixture")" "Commentary/SDH conversion changed the input"
+)
