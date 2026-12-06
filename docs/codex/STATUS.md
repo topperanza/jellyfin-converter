@@ -2,6 +2,15 @@
 
 _Last updated: 2026-12-06_
 
+## MILESTONE-1A: M1-C02 mixed subtitle coverage (2026-12-06)
+
+`./tests/run.sh tests/suite_ffmpeg.sh` converts a generated Matroska file with
+normal English, Italian and Russian tracks and a forced Russian sidecar.
+ffprobe confirms the English and Italian tracks remain normal and the only
+Russian track is forced. The decoded Russian text identifies the sidecar;
+the video and sidecar checksums are unchanged. This covers C02 without
+changing converter behavior.
+
 ## MILESTONE-1A: M1-C01 CLI tie-break coverage (2026-12-06)
 
 `./tests/run.sh tests/suite_ffmpeg.sh` exercises two conversions of a generated
