@@ -468,3 +468,60 @@ test_cli_prefers_requested_sdh_and_retains_commentary() (
 
   assert_eq "$before" "$(cksum "$fixture")" "Commentary/SDH conversion changed the input"
 )
+
+test_cli_handles_undetermined_subtitles_independent_of_input_order() (
+  if ! type -P ffmpeg >/dev/null || ! type -P ffprobe >/dev/null; then
+    echo "SKIP: unknown-language subtitle test requires ffmpeg and ffprobe"
+    return 0
+  fi
+
+  local tmp fixture before order eng normal forced output tracks payload
+  tmp="$(mktemp -d)" || fail "Could not create fixture directory"
+  trap 'rm -rf "$tmp"' EXIT
+  mkdir "$tmp/input" || fail "Could not create input directory"
+  fixture="$tmp/input/unknown.mkv"
+  printf '1\n00:00:00,000 --> 00:00:00,800\nTagged English cue\n' >"$tmp/eng.srt"
+  printf '1\n00:00:00,000 --> 00:00:00,800\nUnknown normal cue\n' >"$tmp/normal.srt"
+  printf '1\n00:00:00,000 --> 00:00:00,800\nUnknown forced cue\n' >"$tmp/forced.srt"
+
+  for order in tagged-first unknown-first; do
+    local -a maps
+    if [[ "$order" == tagged-first ]]; then
+      maps=(-map 1:s -map 2:s -map 3:s)
+      eng=0; normal=1; forced=2
+    else
+      maps=(-map 3:s -map 2:s -map 1:s)
+      eng=2; normal=1; forced=0
+    fi
+    command ffmpeg -y -nostdin -v error -f lavfi -i 'color=s=32x32:r=1:d=1' \
+      -i "$tmp/eng.srt" -i "$tmp/normal.srt" -i "$tmp/forced.srt" \
+      -map 0:v "${maps[@]}" -c:v mpeg4 -c:s srt \
+      -metadata:s:s:"$eng" language=eng -metadata:s:s:"$normal" 'title=English (unverified)' \
+      -disposition:s:"$eng" 0 -disposition:s:"$normal" 0 -disposition:s:"$forced" forced \
+      "$fixture" || fail "Could not mux unknown-language fixture in $order"
+    before="$(cksum "$fixture")" || fail "Could not checksum the input"
+
+    if ! env LC_ALL=C SUB_LANGS=eng,ita PREFER_SDH=0 MARK_NORMAL_SUB_DEFAULT=0 \
+      DELETE=0 DELETE_SIDECARS=0 HW_ACCEL=none PARALLEL=1 PROFILE=jellyfin-1080p \
+      OUTROOT="$tmp/out-$order" LOG_DIR="$tmp/log-$order" \
+      ./run.sh --no-dry-run "$tmp/input" >"$tmp/cli-$order.log" 2>&1; then
+      cat "$tmp/cli-$order.log"
+      fail "Unknown-language CLI conversion failed in $order"
+    fi
+    output="$tmp/out-$order/unknown.mkv"
+    [[ -s "$output" ]] || { cat "$tmp/cli-$order.log"; fail "Missing unknown-language CLI output"; }
+    tracks="$(command ffprobe -v error -select_streams s \
+      -show_entries stream_tags=language:stream_disposition=forced -of csv=p=0 "$output")" ||
+      fail "Could not probe subtitle output in $order"
+    # Matroska may omit the language tag or expose its default as 'und'.
+    assert_eq $'0,eng\n1' "$(printf '%s\n' "$tracks" | sed 's/,und$//')" \
+      "Unexpected language or forced flag in $order: $tracks"
+    payload="$(command ffmpeg -nostdin -v error -i "$output" -map 0:s:0 -f srt -)" ||
+      fail "Could not decode the selected English cue"
+    assert_contains "$payload" "Tagged English cue" "Title alone must not supply a language"
+    payload="$(command ffmpeg -nostdin -v error -i "$output" -map 0:s:1 -f srt -)" ||
+      fail "Could not decode the selected unknown-language cue"
+    assert_contains "$payload" "Unknown forced cue" "Wrong unknown-language subtitle kept"
+    assert_eq "$before" "$(cksum "$fixture")" "Conversion changed the input"
+  done
+)
