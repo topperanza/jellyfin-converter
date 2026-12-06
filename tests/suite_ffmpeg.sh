@@ -353,3 +353,68 @@ test_cli_preserves_forced_sidecar_outside_wanted_languages() (
   after="$(cksum "$fixture" "$sidecar")" || fail "Could not recheck inputs"
   assert_eq "$before" "$after" "Mixed-language conversion changed an input"
 )
+
+write_synthetic_pgs() {
+  # One 2x2 white cue on a 32x32 canvas, then clear it at 800 ms.
+  # Each SUP packet starts with PG, 90 kHz PTS/DTS, type and payload length.
+  # Segment order: composition, window, palette, object, end, clear, end.
+  # Packet layout: https://ffmpeg.org/doxygen/trunk/supdec_8c_source.html
+  printf '%b' '\x50\x47\x00\x00\x00\x00\x00\x00\x00\x00\x16\x00\x13\x00\x20\x00\x20\x10\x00\x00\x80\x00\x00\x01\x00\x00\x00\x00\x00\x01\x00\x01'>"$1" || return 1
+  printf '%b' '\x50\x47\x00\x00\x00\x00\x00\x00\x00\x00\x17\x00\x0a\x01\x00\x00\x00\x00\x00\x00\x20\x00\x20'>>"$1" || return 1
+  printf '%b' '\x50\x47\x00\x00\x00\x00\x00\x00\x00\x00\x14\x00\x0c\x00\x00\x00\x10\x80\x80\x00\x01\xeb\x80\x80\xff'>>"$1" || return 1
+  printf '%b' '\x50\x47\x00\x00\x00\x00\x00\x00\x00\x00\x15\x00\x13\x00\x00\x00\xc0\x00\x00\x0c\x00\x02\x00\x02\x01\x01\x00\x00\x01\x01\x00\x00'>>"$1" || return 1
+  printf '%b' '\x50\x47\x00\x00\x00\x00\x00\x00\x00\x00\x80\x00\x00'>>"$1" || return 1
+  printf '%b' '\x50\x47\x00\x01\x19\x40\x00\x00\x00\x00\x16\x00\x0b\x00\x20\x00\x20\x10\x00\x01\x00\x00\x00\x00'>>"$1" || return 1
+  printf '%b' '\x50\x47\x00\x01\x19\x40\x00\x00\x00\x00\x80\x00\x00'>>"$1" || return 1
+}
+
+test_cli_requires_bitmap_opt_in_and_prefers_text() (
+  if ! type -P ffmpeg >/dev/null || ! type -P ffprobe >/dev/null; then
+    echo "SKIP: bitmap subtitle test requires ffmpeg and ffprobe"
+    return 0
+  fi
+
+  local tmp fixture sidecar output mode keep expected actual text video_crc sidecar_crc
+  tmp="$(mktemp -d)" || fail "Could not create fixture directory"
+  trap 'rm -rf "$tmp"' EXIT
+  mkdir "$tmp/input" || fail "Could not create input directory"
+  fixture="$tmp/input/bitmap.mkv"
+  sidecar="$tmp/input/bitmap.eng.srt"
+  write_synthetic_pgs "$tmp/cue.sup" || fail "Could not write synthetic PGS cue"
+  command ffmpeg -nostdin -v error -f lavfi -i 'color=s=32x32:r=1:d=1' \
+    -f sup -i "$tmp/cue.sup" -map 0:v -map 1:s -c:v mpeg4 -c:s copy \
+    -metadata:s:s:0 language=eng -disposition:s:0 0 "$fixture" ||
+    fail "Could not mux synthetic bitmap fixture"
+  video_crc="$(cksum "$fixture")" || fail "Could not checksum the video input"
+
+  for mode in disabled enabled competing; do
+    case "$mode" in
+      disabled) keep=0; expected='' ;;
+      enabled) keep=1; expected='hdmv_pgs_subtitle,eng' ;;
+      competing)
+        keep=1; expected='subrip,eng'
+        printf '1\n00:00:00,000 --> 00:00:00,800\nEnglish text sidecar\n' >"$sidecar"
+        sidecar_crc="$(cksum "$sidecar")" || fail "Could not checksum the sidecar input"
+        ;;
+    esac
+    if ! env LC_ALL=C SUB_LANGS=eng,ita KEEP_BITMAP_SUBS="$keep" PREFER_EXTERNAL_SUBS=0 \
+      PREFER_SDH=0 MARK_NORMAL_SUB_DEFAULT=0 DELETE=0 DELETE_SIDECARS=0 HW_ACCEL=none \
+      PARALLEL=1 PROFILE=jellyfin-1080p OUTROOT="$tmp/out-$mode" LOG_DIR="$tmp/log-$mode" \
+      ./run.sh --no-dry-run "$tmp/input" >"$tmp/cli-$mode.log" 2>&1; then
+      cat "$tmp/cli-$mode.log"
+      fail "Bitmap CLI conversion failed in mode $mode"
+    fi
+    output="$tmp/out-$mode/bitmap.mkv"
+    [[ -s "$output" ]] || { cat "$tmp/cli-$mode.log"; fail "Missing bitmap CLI output in $mode"; }
+    actual="$(command ffprobe -v error -select_streams s \
+      -show_entries stream=codec_name:stream_tags=language -of csv=p=0 "$output")" ||
+      fail "Could not probe subtitle output in $mode"
+    assert_eq "$expected" "$actual" "Unexpected subtitle policy output in $mode: $actual"
+  done
+
+  text="$(command ffmpeg -nostdin -v error -i "$output" -map 0:s:0 -f srt -)" ||
+    fail "Could not decode the selected text subtitle"
+  assert_contains "$text" "English text sidecar" "Text sidecar did not win over the bitmap"
+  assert_eq "$video_crc" "$(cksum "$fixture")" "Conversion changed the video input"
+  assert_eq "$sidecar_crc" "$(cksum "$sidecar")" "Conversion changed the sidecar input"
+)

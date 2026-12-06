@@ -2,6 +2,15 @@
 
 _Last updated: 2026-12-06_
 
+## MILESTONE-1A: M1-C03 bitmap versus text coverage (2026-12-06)
+
+`./tests/run.sh tests/suite_ffmpeg.sh` converts a generated Matroska with a
+synthetic English PGS bitmap three ways. With bitmap retention disabled,
+the output has no subtitle. With it enabled and no sidecar, ffprobe finds
+English PGS. Adding an English SRT makes the output keep only the SRT, even
+without external preference. The text cue and unchanged source checksums are
+verified. This covers C03 without changing converter behavior.
+
 ## MILESTONE-1A: M1-C02 mixed subtitle coverage (2026-12-06)
 
 `./tests/run.sh tests/suite_ffmpeg.sh` converts a generated Matroska file with
