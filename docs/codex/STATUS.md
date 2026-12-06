@@ -2,6 +2,16 @@
 
 _Last updated: 2026-12-06_
 
+## MILESTONE-1A: M1-C04 commentary and SDH coverage (2026-12-06)
+
+`./tests/run.sh tests/suite_ffmpeg.sh` converts a generated Matroska with
+standard English, hearing-impaired English and Russian commentary subtitles.
+With SDH preference off or on, the Russian commentary remains non-default
+and the selected English cue is the corresponding standard or SDH track.
+ffprobe confirms track order and default flags; decoded cues identify the
+winners. The source checksum is unchanged. This covers C04 without changing
+converter behavior, completing local CLI evidence for the C01–C04 tranche.
+
 ## MILESTONE-1A: M1-C03 bitmap versus text coverage (2026-12-06)
 
 `./tests/run.sh tests/suite_ffmpeg.sh` converts a generated Matroska with a
