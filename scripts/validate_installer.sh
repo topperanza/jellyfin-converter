@@ -39,4 +39,54 @@ VERSION="v$(cat "$ROOT/VERSION")"
     python3 -m unittest discover -s "$ROOT/tests" -p test_preview_gui.py -v
 )
 
+# Prove the installed operator path, not just commands from the checkout.
+# Start with a clean environment so DRY_RUN and deletion use package defaults.
+(
+  cd "$INSTALL_ROOT"
+  scratch="$(pwd -P)"
+  mkdir -p "$scratch/input with spaces"
+  media="$scratch/input with spaces/test clip.mkv"
+  output="$scratch/converted/test clip.mkv"
+  ffmpeg -nostdin -v error -f lavfi -i 'color=s=32x32:r=1:d=1' -c:v mpeg4 "$media"
+  cp "$media" "$scratch/original.mkv"
+
+  installed_cli() {
+    env -i PATH="$PATH" HOME="$HOME" LC_ALL=C HW_ACCEL=none \
+      OUTROOT="$scratch/converted" LOG_DIR="$scratch/conversion-logs" \
+      "$INSTALL_ROOT/bin/jellyfin-converter" "$@"
+  }
+
+  installed_cli -- "$scratch/input with spaces" >"$scratch/default-run.txt" 2>&1 ||
+    { cat "$scratch/default-run.txt" >&2; exit 1; }
+  grep -F "[DRY RUN] Would process: $media" "$scratch/default-run.txt"
+  test ! -e "$scratch/converted"
+  test ! -e "$scratch/conversion-logs"
+  cmp "$scratch/original.mkv" "$media"
+
+  installed_cli --no-dry-run -- "$scratch/input with spaces" >"$scratch/real-run.txt" 2>&1 ||
+    { cat "$scratch/real-run.txt" >&2; exit 1; }
+  grep -F 'Mode: dry=0 delete=0' "$scratch/real-run.txt"
+  if [[ ! -s "$output" ]]; then
+    cat "$scratch/real-run.txt" >&2
+    echo "ERROR: Installed CLI did not produce the expected Matroska output" >&2
+    exit 1
+  fi
+  cmp "$scratch/original.mkv" "$media"
+  ffprobe -v error -show_entries stream=codec_type,codec_name:format=format_name,duration \
+    -of json "$output" >"$scratch/output-probe.json"
+  python3 - "$scratch/output-probe.json" <<'PYTHON'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as report:
+    probe = json.load(report)
+if probe["streams"] != [{"codec_type": "video", "codec_name": "h264"}]:
+    raise SystemExit(f"Unexpected installed output streams: {probe['streams']}")
+info = probe["format"]
+if "matroska" not in info["format_name"].split(",") or not 0.95 <= float(info["duration"]) <= 1.05:
+    raise SystemExit(f"Unexpected installed output format or duration: {info}")
+print("Installed CLI: one-second H.264 Matroska verified; source unchanged")
+PYTHON
+)
+
 echo "Installer validation passed"

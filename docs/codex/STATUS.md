@@ -2,6 +2,16 @@
 
 _Last updated: 2026-12-07_
 
+## MILESTONE-3: Installed CLI conversion smoke (2026-12-07)
+
+From outside the checkout with a clean environment, the isolated installer
+check now previews a one-second generated clip using CLI defaults, checks
+that no output or log directory is created, then opts in to conversion.
+Independent ffprobe verifies one H.264 video stream in a one-second
+Matroska file. Both runs compare the source byte-for-byte, with deletion
+left at its default. This is a package check, not a release or a native
+GUI validation.
+
 ## MILESTONE-3: Installed preview bridge smoke (2026-12-07)
 
 The isolated installer check reuses the preview bridge suite against the
