@@ -164,5 +164,7 @@ and run `scripts/validate_installer.sh DIR`. The latter installs into an isolate
 directory and verifies both the existing CLI and the optional preview launcher
 through its installed symlink from outside the checkout. The preview check needs
 Python 3 but no Tk or display; `--preview-gui --help` exits before importing Tk.
+The installer check also runs the headless bridge tests against the installed
+script with a generated clip, checking no media, output, or log writes.
 An installed operator can run `jellyfin-converter --preview-gui`; check
 `python3 -m tkinter` if a window does not open. Use generated media only for smoke tests.

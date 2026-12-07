@@ -13,7 +13,8 @@ cleanup() {
 trap cleanup EXIT
 
 export HOME="$HOME_DIR"
-"$ROOT/install.sh" --version "v$(cat "$ROOT/VERSION")" --artifact-dir "$DIST_DIR" --bin-dir "$INSTALL_ROOT/bin" --install-base "$INSTALL_ROOT/lib"
+VERSION="v$(cat "$ROOT/VERSION")"
+"$ROOT/install.sh" --version "$VERSION" --artifact-dir "$DIST_DIR" --bin-dir "$INSTALL_ROOT/bin" --install-base "$INSTALL_ROOT/lib"
 
 "$INSTALL_ROOT/bin/jellyfin-converter" --version
 "$INSTALL_ROOT/bin/jellyfin-converter" --help >/dev/null
@@ -31,6 +32,11 @@ export HOME="$HOME_DIR"
     exit 1
   fi
   grep -F 'unrecognized arguments: --delete' "$INSTALL_ROOT/preview-error.txt"
+
+  # Resolve the bridge from the installed tree, but reuse the checkout tests.
+  # Keep bytecode out of the verified package and use generated media only.
+  PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$INSTALL_ROOT/lib/$VERSION" \
+    python3 -m unittest discover -s "$ROOT/tests" -p test_preview_gui.py -v
 )
 
 echo "Installer validation passed"
