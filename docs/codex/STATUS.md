@@ -2,6 +2,13 @@
 
 _Last updated: 2026-12-07_
 
+## MILESTONE-3: Installed preview bridge smoke (2026-12-07)
+
+The isolated installer check reuses the preview bridge suite against the
+modules in the installed tarball from outside the checkout. The real CLI
+previews a generated clip via the installed bridge, preserves its checksum,
+and creates no conversion output or logs. No display, deployment, or release.
+
 ## MILESTONE-3: Optional installed preview launcher (2026-12-07)
 
 The release tarball already contains the preview script. The installed
@@ -9,7 +16,8 @@ launcher can now dispatch its explicit `--preview-gui` subcommand with Python
 3 and Tk, while the normal CLI and installer still do not require either.
 The new isolated installer check failed on the previous wrapper and passes
 with the launcher: packaged help resolves from outside the checkout, and
-`--preview-gui --delete` is rejected. This is a package dry run, not a release.
+`--preview-gui --delete` is rejected. PR #78 merged at `7bace88`; main CI
+#208 and packaging dry run #96 passed on Linux and macOS. No release.
 
 ## MILESTONE-2: Graphical preview acceptance gate (2026-12-07)
 
