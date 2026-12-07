@@ -2,6 +2,14 @@
 
 _Last updated: 2026-12-07_
 
+## MILESTONE-4 preparation: Installed CLI repeat-run safety (2026-12-07)
+
+A second explicit conversion in a fresh installed CLI process skips the
+same generated input using the first run's processed index. The test
+compares source, output and index bytes and checks the output inode and
+modification time to detect rewriting. This is one release-readiness check,
+not a release or a declaration that all release gates are complete.
+
 ## MILESTONE-3: Installed CLI conversion smoke (2026-12-07)
 
 From outside the checkout with a clean environment, the isolated installer
