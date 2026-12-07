@@ -2,6 +2,19 @@
 
 _Last updated: 2026-12-07_
 
+## MILESTONE-1B: M1-C07 subtitle dispositions (2026-12-07)
+
+`test_cli_preserves_only_planned_subtitle_dispositions` remuxes a generated MKV
+twice. The source forced Russian cue also carries a default flag; both outputs
+contain only the planned flags in order: English default, Italian neither,
+Russian forced. FFprobe verifies the H.264 Matroska output, duration, subtitle
+codec/language/flags, and the test checks all three decoded cues plus the
+unchanged input checksum. No runtime changes. Hosted Linux and macOS results
+are required to close M1B.
+
+C06 landed in PR #73. Linux/macOS CI #191 and packaging dry run #85 passed
+on main at `be64dc3`.
+
 ## MILESTONE-1B: M1-C06 interleaved audio/subtitle mapping (2026-12-07)
 
 The generated CLI fixture interleaves four audio and two subtitle tracks so their
@@ -10,7 +23,7 @@ Russian commentary and English main audio in source order, drops Russian main
 audio, and retains English and Italian subtitle cues in planned order. FFprobe
 checks codecs, container, duration and stream metadata; encoded audio hashes and
 decoded cues verify the payloads. The input checksum is unchanged. This adds
-coverage without changing runtime behavior. C07 remains open.
+coverage without changing runtime behavior. C07 was still open at that checkpoint.
 
 C05 landed in PR #72. Linux/macOS CI #188 and packaging dry run #83 passed on
 main at `45cf603`.
@@ -144,8 +157,8 @@ The forced-subtitle fallback fix passed local verification on `fix/ffprobe-force
 - Residual risks: uncovered matrix cases/flaky or non-deterministic signals.
 
 ## Known risks / follow-ups
-- C06 and C07 remain open in MILESTONE-1B.
+- C07 still requires exact-head Linux/macOS and packaging verification.
 - Preserve representative-matrix discipline to avoid broad, non-v1 test-surface expansion.
 
 ## Next step
-- Continue `MILESTONE-1B` with C07 forced/default/none disposition verification.
+- Close `MILESTONE-1B` after hosted C07 verification, then check thin-GUI/CLI parity for M2.
