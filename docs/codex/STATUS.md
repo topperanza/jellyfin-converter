@@ -2,13 +2,22 @@
 
 _Last updated: 2026-12-07_
 
+## MILESTONE-3: Optional installed preview launcher (2026-12-07)
+
+The release tarball already contains the preview script. The installed
+launcher can now dispatch its explicit `--preview-gui` subcommand with Python
+3 and Tk, while the normal CLI and installer still do not require either.
+The new isolated installer check failed on the previous wrapper and passes
+with the launcher: packaged help resolves from outside the checkout, and
+`--preview-gui --delete` is rejected. This is a package dry run, not a release.
+
 ## MILESTONE-2: Graphical preview acceptance gate (2026-12-07)
 
 A Linux CI check opens the real Tk window on a virtual display. It exercises
 picker cancellation and scripted acceptance, then checks live CLI output,
 button state, source checksum, and absence of new output or logs. It does not
-exercise the native macOS folder picker. M2 graphical acceptance is pending
-the new Linux run. The existing Linux/macOS bridge and CLI checks are unchanged.
+exercise the native macOS folder picker. M2 graphical acceptance passed in PR #77 and main CI #205 at `3accf74`
+with packaging dry run #94. The Linux/macOS bridge and CLI checks passed.
 
 The optional desktop preview landed in PR #76 at `cc18982`; main CI #202
 and packaging dry run #92 passed.

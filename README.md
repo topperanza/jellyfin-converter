@@ -44,7 +44,7 @@
 - [Architecture & Layer Boundaries](docs/architecture.md)
 - [CLI Contract v1](docs/cli-contract-v1.md)
 - [Compatibility Matrix](docs/compatibility-matrix.md)
-- [User Guide](docs/user-guide.md) (includes the optional source-checkout desktop preview)
+- [User Guide](docs/user-guide.md) (includes the optional desktop preview for installs and checkouts)
 - [Subtitle Policy & Configuration](docs/subtitles.md)
 - [Release/Milestone Direction](docs/NEXT_STEPS.md)
 - [Security Policy](SECURITY.md)

@@ -19,4 +19,18 @@ export HOME="$HOME_DIR"
 "$INSTALL_ROOT/bin/jellyfin-converter" --help >/dev/null
 "$INSTALL_ROOT/bin/jellyfin-converter" --self-check >/dev/null
 
+# Exercise the packaged preview through the installed launcher from outside
+# the checkout. Python is required for this developer check, not for the CLI.
+(
+  cd "$INSTALL_ROOT"
+  "$INSTALL_ROOT/bin/jellyfin-converter" --preview-gui --help >"$INSTALL_ROOT/preview-help.txt"
+  grep -F 'preview-only desktop front end' "$INSTALL_ROOT/preview-help.txt"
+  if "$INSTALL_ROOT/bin/jellyfin-converter" --preview-gui --delete \
+      >"$INSTALL_ROOT/preview-error.txt" 2>&1; then
+    echo "ERROR: Preview launcher accepted a conversion option" >&2
+    exit 1
+  fi
+  grep -F 'unrecognized arguments: --delete' "$INSTALL_ROOT/preview-error.txt"
+)
+
 echo "Installer validation passed"

@@ -155,3 +155,14 @@ Create `.codex/checkpoints/MILESTONE-<n>.md` with:
 - Required docs are updated per `docs/codex/DOC_SYNC_MATRIX.md`; non-blocking items are tracked as follow-ups.
 - Checkpoint file is present for the completed milestone.
 - Final validation command output is captured in task summary.
+
+
+## Installed desktop preview smoke
+
+Build artifacts into a disposable directory with `scripts/package_release.sh DIR`
+and run `scripts/validate_installer.sh DIR`. The latter installs into an isolated
+directory and verifies both the existing CLI and the optional preview launcher
+through its installed symlink from outside the checkout. The preview check needs
+Python 3 but no Tk or display; `--preview-gui --help` exits before importing Tk.
+An installed operator can run `jellyfin-converter --preview-gui`; check
+`python3 -m tkinter` if a window does not open. Use generated media only for smoke tests.
