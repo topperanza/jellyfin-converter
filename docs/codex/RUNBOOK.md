@@ -85,6 +85,18 @@ Fast validation:
 bash scripts/check-fast.sh
 ```
 
+Desktop preview bridge:
+```bash
+python3 -m unittest discover -s tests -p test_preview_gui.py
+```
+
+With a graphical Linux or macOS session, launch
+`python3 scripts/preview_gui.py` from the checkout and choose a disposable
+folder with generated media. Verify that cancelling the picker starts nothing,
+a selected clip is listed in the preview, and no new output or log directory
+appears. For a longer preview, close the window and verify that the preview
+process ends. No real library is needed.
+
 Milestone-targeted validation:
 ```bash
 ./tests/run.sh <suite-or-pattern>...

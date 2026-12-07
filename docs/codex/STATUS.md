@@ -2,6 +2,18 @@
 
 _Last updated: 2026-12-07_
 
+## MILESTONE-2: Source-checkout desktop preview (2026-12-07)
+
+The Tk window picks a folder, displays the canonical CLI's output and status,
+and can stop its active preview on close. It cannot convert or delete. A new
+headless CI test checks argument and guard handling, real preview via generated
+media with no output or log writes, CLI errors, and stopping a background
+preview. The native Tk interaction still requires a display check. CLI-only
+installer and release packaging are unchanged.
+
+The read-only CLI prerequisite landed in PR #75. Linux/macOS CI #199 and
+packaging dry run #90 passed on main at `0b608df`.
+
 ## MILESTONE-2: Read-only preview contract (2026-12-07)
 
 The thin GUI can use the canonical CLI preview without creating output, logs,

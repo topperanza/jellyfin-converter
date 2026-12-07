@@ -76,6 +76,9 @@ jobs:
         run: |
           bash scripts/codex/check-workflow-conformance.sh
 
+      - name: Test preview GUI CLI bridge
+        run: python3 -m unittest discover -s tests -p test_preview_gui.py
+
       - name: Run Tests
         run: |
           if [ -x "./tests/run.sh" ]; then
