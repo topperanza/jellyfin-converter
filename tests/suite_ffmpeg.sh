@@ -604,3 +604,65 @@ test_cli_maps_interleaved_audio_and_subtitles() (
   assert_contains "$cue" "Italian mapping cue" "Wrong Italian subtitle payload"
   assert_eq "$before" "$(cksum "$fixture")" "Mapping conversion changed the fixture"
 )
+
+test_cli_preserves_only_planned_subtitle_dispositions() (
+  if ! type -P ffmpeg >/dev/null || ! type -P ffprobe >/dev/null; then
+    echo "SKIP: subtitle disposition test requires ffmpeg and ffprobe"
+    return 0
+  fi
+
+  local tmp fixture before run output tracks cue n codec duration container
+  local -a cues=("Forced Russian cue" "Default English cue" "Normal Italian cue")
+  local -a output_source_indices=(1 2 0)
+  tmp="$(mktemp -d)" || fail "Could not create fixture directory"
+  trap 'rm -rf "$tmp"' EXIT
+  mkdir "$tmp/input" || fail "Could not create input directory"
+  fixture="$tmp/input/dispositions.mkv"
+  for n in 0 1 2; do
+    printf '1\n00:00:00,000 --> 00:00:00,800\n%s\n' "${cues[$n]}" >"$tmp/$n.srt"
+  done
+
+  # The forced track is first and default in the source; the output clears its default.
+  command ffmpeg -nostdin -v error -f lavfi -i 'color=s=32x32:r=1:d=1' \
+    -f lavfi -i 'sine=frequency=440:sample_rate=48000:duration=1' \
+    -i "$tmp/0.srt" -i "$tmp/1.srt" -i "$tmp/2.srt" \
+    -map 0:v -map 1:a -map 2:s -map 3:s -map 4:s -c:v libx264 -pix_fmt yuv420p -c:a flac -c:s srt \
+    -metadata:s:s:0 language=rus -metadata:s:s:1 language=eng -metadata:s:s:2 language=ita \
+    -disposition:s:0 default+forced -disposition:s:1 0 -disposition:s:2 0 \
+    "$fixture" || fail "Could not mux disposition fixture"
+  before="$(cksum "$fixture")" || fail "Could not checksum the disposition fixture"
+
+  for run in 1 2; do
+    if ! env LC_ALL=C SUB_LANGS=eng,ita PREFER_SDH=0 MARK_NORMAL_SUB_DEFAULT=1 \
+      DELETE=0 DELETE_SIDECARS=0 HW_ACCEL=none PARALLEL=1 PROFILE=jellyfin-1080p \
+      FORCE_TRANSCODE=0 OUTROOT="$tmp/out-$run" LOG_DIR="$tmp/log-$run" \
+      ./run.sh --no-dry-run "$tmp/input" >"$tmp/cli-$run.log" 2>&1; then
+      cat "$tmp/cli-$run.log"
+      fail "Disposition CLI conversion failed on run $run"
+    fi
+    output="$tmp/out-$run/dispositions.mkv"
+    [[ -s "$output" ]] || { cat "$tmp/cli-$run.log"; fail "Missing disposition output"; }
+    assert_contains "$(cat "$tmp/cli-$run.log")" "Remux successful" "Expected the stream-copy path"
+    codec="$(command ffprobe -v error -select_streams v \
+      -show_entries stream=codec_name -of csv=p=0 "$output")" || fail "Could not probe video"
+    assert_eq "h264" "$codec" "Expected one H.264 video stream"
+    container="$(command ffprobe -v error -show_entries format=format_name \
+      -of default=nw=1:nk=1 "$output")" || fail "Could not probe container"
+    assert_contains "$container" "matroska" "Expected a Matroska output"
+    duration="$(command ffprobe -v error -show_entries format=duration \
+      -of default=nw=1:nk=1 "$output")" || fail "Could not probe duration"
+    LC_ALL=C awk -v seconds="$duration" 'BEGIN { exit !(seconds >= 0.95 && seconds <= 1.05) }' ||
+      fail "Unexpected disposition output duration: $duration"
+    tracks="$(command ffprobe -v error -select_streams s \
+      -show_entries stream=codec_name:stream_disposition=default,forced:stream_tags=language \
+      -of csv=p=0 "$output")" || fail "Could not probe subtitle dispositions"
+    assert_eq $'subrip,1,0,eng\nsubrip,0,0,ita\nsubrip,0,1,rus' "$tracks" \
+      "Unexpected subtitle order, language or default/forced flags on run $run: $tracks"
+    for n in 0 1 2; do
+      cue="$(command ffmpeg -nostdin -v error -i "$output" -map "0:s:$n" -f srt -)" ||
+        fail "Could not decode subtitle $n on run $run"
+      assert_contains "$cue" "${cues[${output_source_indices[$n]}]}" "Wrong payload for subtitle $n on run $run"
+    done
+    assert_eq "$before" "$(cksum "$fixture")" "Disposition conversion changed the fixture"
+  done
+)
