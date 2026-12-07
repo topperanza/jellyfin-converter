@@ -79,6 +79,12 @@ jobs:
       - name: Test preview GUI CLI bridge
         run: python3 -m unittest discover -s tests -p test_preview_gui.py
 
+      - name: Test Tk preview on a virtual display (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y xvfb xauth python3-tk
+          xvfb-run -a /usr/bin/python3 -m unittest discover -s tests -p test_preview_gui_display.py -v
+
       - name: Run Tests
         run: |
           if [ -x "./tests/run.sh" ]; then
