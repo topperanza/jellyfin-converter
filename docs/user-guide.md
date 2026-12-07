@@ -1,5 +1,16 @@
 # User & Operator Guide
 
+## Desktop preview (from a source checkout)
+
+On Linux or macOS with Python 3, Tk and FFmpeg installed, run
+`python3 scripts/preview_gui.py` from the repository. Choose a folder to see
+the canonical CLI preview without writing media or logs. Closing the window
+stops an active preview. The app preserves your output and log path settings
+for preview decisions but forces deletion off. Check Tk separately with
+`python3 -m tkinter`. The preview has no conversion or deletion controls;
+run the CLI explicitly to convert.
+
+
 ## Running the converter
 
 ```bash
