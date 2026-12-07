@@ -31,7 +31,8 @@
 6. Optionally run destructive cleanup after explicit confirmation.
 
 ## Mandatory safety invariants
-- `DRY_RUN=1` by default.
+- `DRY_RUN=1` by default. Preview reports to the console without creating
+  output directories, logs, or processed state.
 - Delete is off by default.
 - Explicit confirmation is required for destructive actions.
 - Output verification is required before destructive cleanup.

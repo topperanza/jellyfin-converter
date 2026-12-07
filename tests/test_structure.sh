@@ -28,17 +28,22 @@ EOF
 
 chmod +x "$STUB_BIN/ffmpeg" "$STUB_BIN/ffprobe"
 
-PATH="$STUB_BIN:$PATH" \
-DRY_RUN=1 \
-DELETE=0 \
-SKIP_DELETE_CONFIRM=1 \
-"$SCRIPT_PATH" "$WORKDIR" >"$TMP_ROOT/run-output.txt"
+PATH="$STUB_BIN:$PATH" SCAN_DIR= OUTROOT=converted LOG_DIR="$TMP_ROOT/logs" \
+  DRY_RUN=1 DELETE=0 DELETE_SIDECARS=0 PARALLEL=1 HW_ACCEL=none \
+  "$SCRIPT_PATH" "$WORKDIR" >"$TMP_ROOT/run-output.txt"
+
+test ! -e "$WORKDIR/converted"
+test ! -e "$TMP_ROOT/logs"
+grep -q "Jellyfin Video → MKV Converter (v$VERSION_STRING)" "$TMP_ROOT/run-output.txt"
+
+# A real run, even on an empty folder, still initializes the configured paths.
+PATH="$STUB_BIN:$PATH" SCAN_DIR= OUTROOT=converted LOG_DIR="$TMP_ROOT/logs" \
+  DRY_RUN=0 DELETE=0 DELETE_SIDECARS=0 PARALLEL=1 HW_ACCEL=none \
+  "$SCRIPT_PATH" "$WORKDIR" >"$TMP_ROOT/real-output.txt"
 
 test -d "$WORKDIR/converted"
-test -f "$ROOT/logs/conversion.log"
-test -f "$ROOT/logs/.processed"
-grep -q "Jellyfin Video → MKV Converter (v$VERSION_STRING)" "$TMP_ROOT/run-output.txt"
-grep -q "Jellyfin Video → MKV Converter (v$VERSION_STRING)" "$TMP_ROOT/run-output.txt"
+test -f "$TMP_ROOT/logs/conversion.log"
+test -f "$TMP_ROOT/logs/.processed"
 test -f "$ROOT/examples/env.dry-run.example"
 test -f "$ROOT/examples/env.hw-accel.example"
 test -f "$ROOT/release/README.md"
@@ -47,5 +52,3 @@ grep -q "DRY_RUN=1" "$ROOT/examples/env.dry-run.example"
 grep -q "DELETE=0" "$ROOT/examples/env.dry-run.example"
 grep -q "DRY_RUN=1" "$ROOT/examples/env.hw-accel.example"
 grep -q "DELETE=0" "$ROOT/examples/env.hw-accel.example"
-
-rm -f "$ROOT/logs/conversion.log" "$ROOT/logs/.processed"

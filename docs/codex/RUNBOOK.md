@@ -69,6 +69,12 @@ Use **Codex Local app** for:
 - Manually test prompts before enabling recurring schedules.
 
 ## 4) Validation command set
+For a read-only operator preview, use `./run.sh --dry-run /path/to/videos`
+and capture the console output. This does not test output/log writability.
+Use `./run.sh --self-check` only when intentionally checking writable locations;
+it can create output and log directories. Preview preflight checks free space
+at the nearest existing path when the proposed output directory is absent.
+
 Workflow conformance:
 ```bash
 bash scripts/codex/check-workflow-conformance.sh

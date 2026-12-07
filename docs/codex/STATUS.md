@@ -2,6 +2,20 @@
 
 _Last updated: 2026-12-07_
 
+## MILESTONE-2: Read-only preview contract (2026-12-07)
+
+The thin GUI can use the canonical CLI preview without creating output, logs,
+or processed locks. Preview still reads existing processed state and outputs;
+it does not wait for concurrent conversions or verify destination writability.
+Strict preview preflight checks free space using the nearest existing path.
+Real conversion and the explicit writable self-check are unchanged.
+`test_cli_dry_run_does_not_create_output_or_logs` failed on the prior runtime
+and now exercises both a fresh destination and prior processed state.
+The GUI is not part of this slice.
+
+M1B closed: PR #74 landed at `854d67e`; Linux/macOS CI #194 and packaging
+dry run #87 passed on main.
+
 ## MILESTONE-1B: M1-C07 subtitle dispositions (2026-12-07)
 
 `test_cli_preserves_only_planned_subtitle_dispositions` remuxes a generated MKV
@@ -157,8 +171,8 @@ The forced-subtitle fallback fix passed local verification on `fix/ffprobe-force
 - Residual risks: uncovered matrix cases/flaky or non-deterministic signals.
 
 ## Known risks / follow-ups
-- C07 still requires exact-head Linux/macOS and packaging verification.
+- Live preview reports a state snapshot; verify permissions before conversion.
 - Preserve representative-matrix discipline to avoid broad, non-v1 test-surface expansion.
 
 ## Next step
-- Close `MILESTONE-1B` after hosted C07 verification, then check thin-GUI/CLI parity for M2.
+- Verify read-only preview on Linux/macOS, then wire a thin folder-picker preview to the CLI.

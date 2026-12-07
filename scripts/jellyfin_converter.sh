@@ -280,6 +280,12 @@ preflight_checks() {
   resolved_hw="$(detect_hw_accel)"
 
   local target_path="$OUTROOT_PATH"
+  if [[ "$DRY_RUN" == "1" ]]; then
+    # The preview must not create the destination just to inspect its volume.
+    while [[ ! -e "$target_path" && "$target_path" != "/" ]]; do
+      target_path="$(dirname "$target_path")"
+    done
+  fi
   local free_kb
   free_kb=$(df -Pk "$target_path" 2>/dev/null | awk 'NR==2 {print $4}')
   local free_pretty; free_pretty=$(format_kb "${free_kb:-}")
@@ -486,11 +492,13 @@ fi
 LOGFILE="$LOG_DIR/conversion.log"
 DONE_FILE="$LOG_DIR/.processed"
 
-mkdir -p "$OUTROOT_PATH" "$LOG_DIR"
-[[ -f "$DONE_FILE" ]] || touch "$DONE_FILE"
+if [[ "$DRY_RUN" != "1" ]]; then
+  mkdir -p "$OUTROOT_PATH" "$LOG_DIR"
+  [[ -f "$DONE_FILE" ]] || touch "$DONE_FILE"
 
-check_write_permissions
-touch "$LOGFILE"
+  check_write_permissions
+  touch "$LOGFILE"
+fi
 
 preflight_hw_encoder
 
@@ -595,7 +603,12 @@ fi
 
 echo ""
 echo "════════════════════════════════════════"
-echo "✓ All done! Output: $OUTROOT_PATH/"
-echo "  Log file: $LOGFILE"
+if [[ "$DRY_RUN" == "1" ]]; then
+  echo "✓ Dry run complete. Planned output: $OUTROOT_PATH/"
+  echo "  No files written."
+else
+  echo "✓ All done! Output: $OUTROOT_PATH/"
+  echo "  Log file: $LOGFILE"
+fi
 echo "════════════════════════════════════════"
 exit 0
