@@ -2,6 +2,17 @@
 
 _Last updated: 2026-12-07_
 
+## MILESTONE-2: Graphical preview acceptance gate (2026-12-07)
+
+A Linux CI check opens the real Tk window on a virtual display. It exercises
+picker cancellation and scripted acceptance, then checks live CLI output,
+button state, source checksum, and absence of new output or logs. It does not
+exercise the native macOS folder picker. M2 graphical acceptance is pending
+the new Linux run. The existing Linux/macOS bridge and CLI checks are unchanged.
+
+The optional desktop preview landed in PR #76 at `cc18982`; main CI #202
+and packaging dry run #92 passed.
+
 ## MILESTONE-2: Source-checkout desktop preview (2026-12-07)
 
 The Tk window picks a folder, displays the canonical CLI's output and status,

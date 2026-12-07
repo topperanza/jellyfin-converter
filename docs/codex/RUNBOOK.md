@@ -90,6 +90,13 @@ Desktop preview bridge:
 python3 -m unittest discover -s tests -p test_preview_gui.py
 ```
 
+The Linux CI job also runs the real Tk event loop under Xvfb with a generated
+clip and scripted folder selection. To repeat on Linux with Tk, Xvfb, xauth
+and FFmpeg installed:
+```bash
+xvfb-run -a /usr/bin/python3 -m unittest discover -s tests -p test_preview_gui_display.py -v
+```
+
 With a graphical Linux or macOS session, launch
 `python3 scripts/preview_gui.py` from the checkout and choose a disposable
 folder with generated media. Verify that cancelling the picker starts nothing,
