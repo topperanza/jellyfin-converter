@@ -525,3 +525,82 @@ test_cli_handles_undetermined_subtitles_independent_of_input_order() (
     assert_eq "$before" "$(cksum "$fixture")" "Conversion changed the input"
   done
 )
+
+test_cli_maps_interleaved_audio_and_subtitles() (
+  if ! type -P ffmpeg >/dev/null || ! type -P ffprobe >/dev/null; then
+    echo "SKIP: audio/subtitle mapping test requires ffmpeg and ffprobe"
+    return 0
+  fi
+
+  local tmp fixture before output video_codec container duration audio_langs subtitles title cue expected actual n
+  local -a input_audio_indices=(1 2 3)
+  tmp="$(mktemp -d)" || fail "Could not create fixture directory"
+  trap 'rm -rf "$tmp"' EXIT
+  mkdir "$tmp/input" || fail "Could not create input directory"
+  fixture="$tmp/input/interleaved.mkv"
+  printf '1\n00:00:00,000 --> 00:00:00,800\nEnglish mapping cue\n' >"$tmp/eng.srt"
+  printf '1\n00:00:00,000 --> 00:00:00,800\nItalian mapping cue\n' >"$tmp/ita.srt"
+
+  # Source audio order: Russian main, Italian main, Russian commentary, English main.
+  # Interleaving subtitles makes the audio/subtitle ordinals differ from absolute stream IDs.
+  command ffmpeg -nostdin -v error -f lavfi -i 'color=s=32x32:r=1:d=1' \
+    -f lavfi -i 'sine=frequency=220:sample_rate=48000:duration=1' \
+    -f lavfi -i 'sine=frequency=330:sample_rate=48000:duration=1' \
+    -f lavfi -i 'sine=frequency=440:sample_rate=48000:duration=1' \
+    -f lavfi -i 'sine=frequency=660:sample_rate=48000:duration=1' \
+    -i "$tmp/eng.srt" -i "$tmp/ita.srt" \
+    -map 0:v -map 1:a -map 6:s -map 2:a -map 3:a -map 5:s -map 4:a \
+    -c:v libx264 -pix_fmt yuv420p -c:a flac -c:s srt \
+    -metadata:s:a:0 language=rus -metadata:s:a:0 'title=Russian main' \
+    -metadata:s:a:1 language=ita -metadata:s:a:1 'title=Italian main' \
+    -metadata:s:a:2 language=rus -metadata:s:a:2 'title=Director commentary' \
+    -metadata:s:a:3 language=eng -metadata:s:a:3 'title=English main' \
+    -metadata:s:s:0 language=ita -metadata:s:s:1 language=eng \
+    "$fixture" || fail "Could not mux interleaved mapping fixture"
+  before="$(cksum "$fixture")" || fail "Could not checksum the fixture"
+
+  if ! env LC_ALL=C SUB_LANGS=eng,ita PREFER_SDH=0 MARK_NORMAL_SUB_DEFAULT=0 \
+    DELETE=0 DELETE_SIDECARS=0 HW_ACCEL=none PARALLEL=1 PROFILE=jellyfin-1080p \
+    FORCE_TRANSCODE=0 OUTROOT="$tmp/out" LOG_DIR="$tmp/logs" \
+    ./run.sh --no-dry-run "$tmp/input" >"$tmp/cli.log" 2>&1; then
+    cat "$tmp/cli.log"
+    fail "Interleaved CLI conversion failed"
+  fi
+  output="$tmp/out/interleaved.mkv"
+  [[ -s "$output" ]] || { cat "$tmp/cli.log"; fail "Missing mapped CLI output"; }
+  assert_contains "$(cat "$tmp/cli.log")" "Remux successful" "Expected the stream-copy path"
+  video_codec="$(command ffprobe -v error -select_streams v \
+    -show_entries stream=codec_name -of csv=p=0 "$output")" || fail "Could not probe video"
+  assert_eq "h264" "$video_codec" "Expected one H.264 video stream"
+  container="$(command ffprobe -v error -show_entries format=format_name \
+    -of default=nw=1:nk=1 "$output")" || fail "Could not probe container"
+  assert_contains "$container" "matroska" "Expected a Matroska output"
+  duration="$(command ffprobe -v error -show_entries format=duration \
+    -of default=nw=1:nk=1 "$output")" || fail "Could not probe duration"
+  LC_ALL=C awk -v seconds="$duration" 'BEGIN { exit !(seconds >= 0.95 && seconds <= 1.05) }' ||
+    fail "Unexpected mapped output duration: $duration"
+  audio_langs="$(command ffprobe -v error -select_streams a \
+    -show_entries stream_tags=language -of csv=p=0 "$output")" || fail "Could not probe audio"
+  assert_eq $'ita\nrus\neng' "$audio_langs" "Wrong audio order or unexpected main Russian track"
+  title="$(command ffprobe -v error -select_streams a:1 \
+    -show_entries stream_tags=title -of csv=p=0 "$output")" || fail "Could not probe audio title"
+  assert_eq "Director commentary" "$title" "Did not keep the commentary audio"
+  subtitles="$(command ffprobe -v error -select_streams s \
+    -show_entries stream_tags=language -of csv=p=0 "$output")" || fail "Could not probe subtitles"
+  assert_eq $'eng\nita' "$subtitles" "Wrong subtitle order or language"
+
+  for n in 0 1 2; do
+    expected="$(command ffmpeg -nostdin -v error -i "$fixture" \
+      -map "0:a:${input_audio_indices[$n]}" -c copy -f hash -)" || fail "Could not hash input audio $n"
+    actual="$(command ffmpeg -nostdin -v error -i "$output" \
+      -map "0:a:$n" -c copy -f hash -)" || fail "Could not hash output audio $n"
+    assert_eq "$expected" "$actual" "Output audio $n does not match the selected payload"
+  done
+  cue="$(command ffmpeg -nostdin -v error -i "$output" -map 0:s:0 -f srt -)" ||
+    fail "Could not decode the selected English cue"
+  assert_contains "$cue" "English mapping cue" "Wrong English subtitle payload"
+  cue="$(command ffmpeg -nostdin -v error -i "$output" -map 0:s:1 -f srt -)" ||
+    fail "Could not decode the selected Italian cue"
+  assert_contains "$cue" "Italian mapping cue" "Wrong Italian subtitle payload"
+  assert_eq "$before" "$(cksum "$fixture")" "Mapping conversion changed the fixture"
+)

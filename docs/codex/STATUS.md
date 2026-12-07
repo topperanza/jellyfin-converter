@@ -1,6 +1,19 @@
 # Codex Run Status
 
-_Last updated: 2026-12-06_
+_Last updated: 2026-12-07_
+
+## MILESTONE-1B: M1-C06 interleaved audio/subtitle mapping (2026-12-07)
+
+The generated CLI fixture interleaves four audio and two subtitle tracks so their
+per-type ordinals differ from absolute stream IDs. The remux keeps Italian main,
+Russian commentary and English main audio in source order, drops Russian main
+audio, and retains English and Italian subtitle cues in planned order. FFprobe
+checks codecs, container, duration and stream metadata; encoded audio hashes and
+decoded cues verify the payloads. The input checksum is unchanged. This adds
+coverage without changing runtime behavior. C07 remains open.
+
+C05 landed in PR #72. Linux/macOS CI #188 and packaging dry run #83 passed on
+main at `45cf603`.
 
 ## MILESTONE-1B: M1-C05 unknown-language subtitles (2026-12-06)
 
@@ -8,8 +21,8 @@ _Last updated: 2026-12-06_
 the same cues in different orders. Both keep the tagged English cue first,
 retain the untagged forced cue, and drop the untagged normal cue even when
 its title says English. ffprobe verifies the forced flag and both selected
-payloads identify the correct input; input checksums are unchanged. C06 and
-C07 remain open.
+payloads identify the correct input; input checksums are unchanged. At that
+checkpoint, C06 and C07 remained open.
 
 ## MILESTONE-1A closure
 
@@ -135,4 +148,4 @@ The forced-subtitle fallback fix passed local verification on `fix/ffprobe-force
 - Preserve representative-matrix discipline to avoid broad, non-v1 test-surface expansion.
 
 ## Next step
-- Continue `MILESTONE-1B` with C06 audio/subtitle mapping, then C07 disposition verification.
+- Continue `MILESTONE-1B` with C07 forced/default/none disposition verification.
