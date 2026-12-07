@@ -73,6 +73,12 @@ done_file_lock_release() {
 is_done_file_processed() {
   local src="$1"
 
+  if [[ "${DRY_RUN:-0}" == "1" ]]; then
+    # Read prior state without creating or waiting on a conversion lock.
+    [[ -f "$DONE_FILE" ]] && grep -Fxq -- "$src" "$DONE_FILE" 2>/dev/null
+    return $?
+  fi
+
   done_file_lock_acquire || return 1
   local processed=1
   if grep -Fxq "$src" "$DONE_FILE" 2>/dev/null; then
@@ -113,7 +119,9 @@ process_one() {
   local outdir="$OUTROOT_PATH/$srcdir"
   local out="$outdir/$base.mkv"
 
-  mkdir -p "$outdir"
+  if [[ "$DRY_RUN" != "1" ]]; then
+    mkdir -p "$outdir"
+  fi
   
   # Skip if source and output are the same file
   if [[ "$src" == "$out" ]]; then

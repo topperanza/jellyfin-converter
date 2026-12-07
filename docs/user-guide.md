@@ -31,7 +31,10 @@ Key notes:
 - Each log record includes timestamp, method (`remux` or `transcode`), source, output, and size savings.
 
 ## Recovery & safety
-- Start with `DRY_RUN=1` until confident.
+- Start with `DRY_RUN=1` until confident. Preview reports to the console,
+  consults existing outputs and processed state, and creates neither.
+  For an explicit output/log writability check, use `./run.sh --self-check`;
+  that command creates its target directories and tests writing to them.
 - Originals delete only when `DELETE=1` **and** the output validates.
 - Set `SKIP_DELETE_CONFIRM=1` only for fully automated pipelines.
 - For interrupted runs, keep `DELETE=0`, rerun, and rely on `.processed` to skip completed sources.

@@ -666,3 +666,44 @@ test_cli_preserves_only_planned_subtitle_dispositions() (
     assert_eq "$before" "$(cksum "$fixture")" "Disposition conversion changed the fixture"
   done
 )
+
+test_cli_dry_run_does_not_create_output_or_logs() (
+  if ! type -P ffmpeg >/dev/null || ! type -P ffprobe >/dev/null; then
+    echo "SKIP: dry-run filesystem test requires ffmpeg and ffprobe"
+    return 0
+  fi
+
+  local tmp fixture before report
+  tmp="$(mktemp -d)" || fail "Could not create fixture directory"
+  trap 'rm -rf "$tmp"' EXIT
+  mkdir -p "$tmp/input/with spaces" || fail "Could not create input directory"
+  fixture="$tmp/input/with spaces/movie.mkv"
+  command ffmpeg -nostdin -v error -f lavfi -i 'color=s=32x32:r=1:d=1' \
+    -c:v mpeg4 "$fixture" || fail "Could not create preview fixture"
+  before="$(cksum "$fixture")" || fail "Could not checksum the fixture"
+
+  if ! report="$(env LC_ALL=C SCAN_DIR= HW_ACCEL=none PARALLEL=1 DELETE=1 DELETE_SIDECARS=1 \
+    SKIP_DELETE_CONFIRM=1 DRY_RUN=0 OUTROOT="$tmp/output with spaces" LOG_DIR="$tmp/logs" \
+    ./run.sh --preflight=strict --dry-run "$tmp/input" 2>&1)"; then
+    fail "Dry-run preview failed: $report"
+  fi
+  assert_contains "$report" "[DRY RUN] Would process: $fixture" "Did not preview the generated file"
+  [[ ! -e "$tmp/output with spaces" ]] || fail "Dry run created the configured output directory"
+  [[ ! -e "$tmp/logs" ]] || fail "Dry run created the configured log directory"
+  assert_eq "$before" "$(cksum "$fixture")" "Dry run modified the source"
+
+  # Preview must still consult existing state without acquiring a write lock.
+  mkdir "$tmp/logs" "$tmp/logs/.processed.lock" || fail "Could not set up prior processed state"
+  printf '%s\n' "$fixture" >"$tmp/logs/.processed"
+  before="$(cksum "$tmp/logs/.processed")" || fail "Could not checksum the existing state"
+  if ! report="$(env LC_ALL=C SCAN_DIR= HW_ACCEL=none PARALLEL=1 DELETE=0 DELETE_SIDECARS=0 \
+    OUTROOT="$tmp/output with spaces" LOG_DIR="$tmp/logs" \
+    ./run.sh --dry-run "$tmp/input" 2>&1)"; then
+    fail "Dry-run preview with existing state failed: $report"
+  fi
+  assert_contains "$report" "Skip (already processed): $fixture" "Did not read the existing processed state"
+  [[ ! -e "$tmp/logs/conversion.log" && -d "$tmp/logs/.processed.lock" ]] ||
+    fail "Preview created a log or modified the prior lock"
+  [[ ! -e "$tmp/output with spaces" ]] || fail "Preview created output for a processed file"
+  assert_eq "$before" "$(cksum "$tmp/logs/.processed")" "Preview modified prior processed state"
+)
