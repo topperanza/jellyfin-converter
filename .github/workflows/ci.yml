@@ -85,6 +85,22 @@ jobs:
           sudo apt-get install -y xvfb xauth python3-tk
           xvfb-run -a /usr/bin/python3 -m unittest discover -s tests -p test_preview_gui_display.py -v
 
+      - name: Test Tk preview on the native Mac desktop
+        if: runner.os == 'macOS'
+        run: |
+          python3 - <<'PYTHON'
+          import tkinter as tk
+
+          root = tk.Tk()
+          try:
+              actual = root.tk.call("tk", "windowingsystem")
+              if actual != "aqua":
+                  raise SystemExit(f"Expected Aqua Tk, got {actual}")
+          finally:
+              root.destroy()
+          PYTHON
+          python3 -m unittest discover -s tests -p test_preview_gui_display.py -v
+
       - name: Run Tests
         run: |
           if [ -x "./tests/run.sh" ]; then
