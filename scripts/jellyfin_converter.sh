@@ -103,7 +103,9 @@ normalize_int_or_zero() {
   if [[ -z "$val" || ! "$val" =~ ^[0-9]+$ ]]; then
     echo 0
   else
-    echo "$val"
+    # Shell arithmetic reads leading zeroes as octal; policy values are decimal.
+    val="${val#"${val%%[!0]*}"}"
+    printf '%s\n' "${val:-0}"
   fi
 }
 

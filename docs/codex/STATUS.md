@@ -2,6 +2,14 @@
 
 _Last updated: 2026-12-08_
 
+## MILESTONE-4 preparation: interpret padded policy numbers as decimal (2026-12-08)
+
+A target height of `080` previously triggered Bash octal arithmetic and
+allowed the converter to remux a 96p clip above the requested limit.
+Decimal policy values now discard leading zeroes without changing profile
+defaults. Installed CLI coverage verifies 80p H.264 output, unchanged
+source bytes, and that `000` still disables the height limit.
+
 ## MILESTONE-4 preparation: identify a directory at the output path (2026-12-08)
 
 Preview now reports a directory occupying a planned file path as skipped.
