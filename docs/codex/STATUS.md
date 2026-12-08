@@ -2,6 +2,15 @@
 
 _Last updated: 2026-12-08_
 
+## MILESTONE-4 preparation: preserve an output on failed overwrite (2026-12-08)
+
+An opted-in overwrite previously sent FFmpeg directly to the existing
+output path and could erase a valid output on failure. Remux and transcode
+now write beside the destination, validate the staged file, and then publish
+it. A generated installer check forces FFmpeg to fail after producing
+partial bytes, verifies the prior output, source and index remain intact,
+and retries successfully. Normal failure cleanup removes only the stage.
+
 ## MILESTONE-4 preparation: refuse in-place output (2026-12-08)
 
 An input MKV previously appeared in a preview targeting its own path when

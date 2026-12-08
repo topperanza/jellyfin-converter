@@ -99,7 +99,7 @@ mark_done_file_processed() {
   done_file_lock_release
 }
 
-process_one() {
+process_one() (
   local src="$1"
   # shellcheck disable=SC2034
   local -a sub_inputs=()
@@ -386,6 +386,30 @@ process_one() {
     return 0
   fi
 
+  # Stage next to the destination so publishing a validated file is a rename
+  # on the same filesystem. Cleanup is scoped to this file's subshell.
+  local stage_dir staged
+  stage_dir="$(mktemp -d "$outdir/.jellyfin-converter.XXXXXX")" || return 1
+  staged="$stage_dir/$base.mkv"
+  trap 'rm -f -- "$staged"; rmdir -- "$stage_dir" 2>/dev/null || true' EXIT
+
+  publish_staged_output() {
+    if [[ -d "$out" || "$src" -ef "$out" ]]; then
+      printf 'ERROR: Cannot publish to this destination: %s\n' "$out" >&2
+      return 1
+    fi
+    touch -r "$src" "$staged" || return 1
+    if [[ "$OVERWRITE" == "1" ]]; then
+      mv -f -- "$staged" "$out" || return 1
+    else
+      mv -n -- "$staged" "$out" || return 1
+      if [[ -e "$staged" ]]; then
+        printf 'ERROR: Destination appeared during conversion: %s\n' "$out" >&2
+        return 1
+      fi
+    fi
+  }
+
   # Build base command safely for Bash 3
   local -a cmd_base=(ffmpeg -hide_banner -y -i "$src")
   if [[ ${#sub_inputs[@]} -gt 0 ]]; then
@@ -402,13 +426,13 @@ process_one() {
     if [[ ${#sub_codec_args[@]} -gt 0 ]]; then
       remux_cmd+=("${sub_codec_args[@]}")
     fi
-    remux_cmd+=("${meta_args[@]}" "$out")
+    remux_cmd+=("${meta_args[@]}" "$staged")
 
     if run_ffmpeg "${remux_cmd[@]}"; then
       
       # Validate output
-      if ffprobe -v error "$out" >/dev/null 2>&1; then
-        touch -r "$src" "$out"
+      if ffprobe -v error "$staged" >/dev/null 2>&1; then
+        publish_staged_output || return 1
         echo "✓ Remux successful → $out"
         log_conversion "$src" "$out" "remux"
         
@@ -433,11 +457,11 @@ process_one() {
         return 0
       else
         echo "✗ Output validation failed, removing bad file"
-        rm -f "$out"
+        rm -f -- "$staged"
       fi
     else
       echo "✗ Remux failed → will transcode"
-      rm -f "$out"
+      rm -f -- "$staged"
     fi
   else
     echo "→ Transcoding per policy"
@@ -565,13 +589,13 @@ process_one() {
   if [[ ${#sub_codec_args[@]} -gt 0 ]]; then
     trans_cmd+=("${sub_codec_args[@]}")
   fi
-  trans_cmd+=("${meta_args[@]}" "$out")
+  trans_cmd+=("${meta_args[@]}" "$staged")
 
   if run_ffmpeg "${trans_cmd[@]}"; then
     
     # Validate output
-    if ffprobe -v error "$out" >/dev/null 2>&1; then
-      touch -r "$src" "$out"
+    if ffprobe -v error "$staged" >/dev/null 2>&1; then
+      publish_staged_output || return 1
       echo "✓ Transcode successful → $out"
       log_conversion "$src" "$out" "transcode"
       
@@ -596,12 +620,12 @@ process_one() {
       return 0
     else
       echo "✗ Output validation failed!"
-      rm -f "$out"
+      rm -f -- "$staged"
       return 1
     fi
   else
     echo "✗ Transcode failed!"
-    rm -f "$out"
+    rm -f -- "$staged"
     return 1
   fi
-}
+)
