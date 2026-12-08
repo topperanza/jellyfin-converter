@@ -183,3 +183,7 @@ The installer check also runs the headless bridge tests against the installed
 script with a generated clip, checking no media, output, or log writes.
 An installed operator can run `jellyfin-converter --preview-gui`; check
 `python3 -m tkinter` if a window does not open. Use generated media only for smoke tests.
+
+The CI desktop suite uses Xvfb on Linux and requires Aqua Tk on hosted macOS.
+It checks the preview window and cancellation with a generated fixture and a
+substituted directory chooser; it does not qualify the native picker dialog.
