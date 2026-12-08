@@ -153,16 +153,16 @@ process_one() {
   local acodec="none"
   local height="?"
   
-  local vid_idx; vid_idx="$(probe_get_stream_indices "$probe_data" "video" | head -n1)"
+  local vid_idx; vid_idx="$(probe_get_primary_video_index "$probe_data")"
   if [[ -n "$vid_idx" ]]; then
      vcodec="$(probe_get_stream_val "$probe_data" "$vid_idx" "codec_name")"
      [[ -z "$vcodec" ]] && vcodec="unknown"
      height="$(probe_get_stream_val "$probe_data" "$vid_idx" "height")"
      [[ -z "$height" ]] && height="?"
   else
-     vcodec="$(ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of default=nw=1:nk=1 "$src" 2>/dev/null || echo "unknown")"
+     vcodec="$(ffprobe -v error -select_streams V:0 -show_entries stream=codec_name -of default=nw=1:nk=1 "$src" 2>/dev/null || echo "unknown")"
      [[ -z "$vcodec" || "$vcodec" == "N/A" ]] && vcodec="unknown"
-     height="$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of default=nw=1:nk=1 "$src" 2>/dev/null || echo "?")"
+     height="$(ffprobe -v error -select_streams V:0 -show_entries stream=height -of default=nw=1:nk=1 "$src" 2>/dev/null || echo "?")"
      [[ -z "$height" || "$height" == "N/A" ]] && height="?"
   fi
 
@@ -309,7 +309,7 @@ process_one() {
     echo "  → No subtitles selected"
   fi
 
-  local -a map_args=("-map" "0:v:0")
+  local -a map_args=("-map" "0:V:0")
   if [[ ${#audio_map_args[@]} -gt 0 ]]; then
     map_args+=("${audio_map_args[@]}")
   fi

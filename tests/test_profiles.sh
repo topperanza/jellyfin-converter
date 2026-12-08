@@ -27,7 +27,7 @@ EOF
 cat >"$STUB_BIN/ffprobe" <<'EOF'
 #!/usr/bin/env bash
 case "$*" in
-  *select_streams\ v:0*show_entries\ stream=codec_name*)
+  *select_streams\ V:0*show_entries\ stream=codec_name*)
     echo "h264"
     ;;
   *select_streams\ a:0*show_entries\ stream=codec_name*)

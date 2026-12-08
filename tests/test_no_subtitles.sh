@@ -32,7 +32,7 @@ case "$*" in
   *-select_streams\ s*)
     exit 0
     ;;
-  *-select_streams\ v:0\ -show_entries\ stream=codec_name*)
+  *-select_streams\ V:0\ -show_entries\ stream=codec_name*)
     echo "h264"
     ;;
   *-select_streams\ a:0\ -show_entries\ stream=codec_name*)
@@ -41,7 +41,7 @@ case "$*" in
   *-select_streams\ a\ -show_entries\ stream=index:stream_tags=language,title*)
     echo "0,eng,Main"
     ;;
-  *-select_streams\ v:0\ -show_entries\ stream=height*)
+  *-select_streams\ V:0\ -show_entries\ stream=height*)
     echo "1080"
     ;;
   *-select_streams\ a:0\ -show_entries\ stream=channels*)

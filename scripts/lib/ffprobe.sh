@@ -79,3 +79,16 @@ probe_get_stream_indices() {
     esac
   done <<< "$data"
 }
+
+# The lowercase "video" codec type includes attached artwork. Match the
+# first real video stream used by ffmpeg's uppercase V:0 selector instead.
+probe_get_primary_video_index() {
+  local data="$1"
+  local idx
+  for idx in $(probe_get_stream_indices "$data" "video"); do
+    if [[ "$(probe_get_stream_val "$data" "$idx" "disposition.attached_pic")" != "1" ]]; then
+      printf '%s\n' "$idx"
+      return 0
+    fi
+  done
+}

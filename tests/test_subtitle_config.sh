@@ -62,11 +62,11 @@ FLAT
   exit 0
 fi
 case "$*" in
-  *-select_streams\ v:0\ -show_entries\ stream=codec_name*) echo "h264" ;;
+  *-select_streams\ V:0\ -show_entries\ stream=codec_name*) echo "h264" ;;
   *-select_streams\ a:0\ -show_entries\ stream=codec_name*) echo "aac" ;;
   *-select_streams\ a\ -show_entries\ stream=index*) echo "1" ;;
   *-select_streams\ "0:1"\ -show_entries\ stream=tags:language*) echo "eng" ;;
-  *-select_streams\ v:0\ -show_entries\ stream=height*) echo "1080" ;;
+  *-select_streams\ V:0\ -show_entries\ stream=height*) echo "1080" ;;
   *) echo "info" ;;
 esac
 EOF
@@ -168,11 +168,11 @@ FLAT
 fi
 # Passthrough for others
 case "$*" in
-  *-select_streams\ v:0\ -show_entries\ stream=codec_name*) echo "h264" ;;
+  *-select_streams\ V:0\ -show_entries\ stream=codec_name*) echo "h264" ;;
   *-select_streams\ a:0\ -show_entries\ stream=codec_name*) echo "aac" ;;
   *-select_streams\ a\ -show_entries\ stream=index*) echo "1" ;;
   *-select_streams\ "0:1"\ -show_entries\ stream=tags:language*) echo "eng" ;;
-  *-select_streams\ v:0\ -show_entries\ stream=height*) echo "1080" ;;
+  *-select_streams\ V:0\ -show_entries\ stream=height*) echo "1080" ;;
   *) echo "info" ;;
 esac
 EOF

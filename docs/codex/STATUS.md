@@ -2,6 +2,15 @@
 
 _Last updated: 2026-12-08_
 
+## MILESTONE-4 preparation: distinguish attached cover art from video (2026-12-08)
+
+Generated audio with an attached PNG cover previously appeared as a video
+transcode. Both the cached probe and the fallback now disregard cover art,
+and FFmpeg maps only the first real video stream. Isolated installer checks
+skip cover-only audio in preview, reject it in conversion without marking
+it processed, and verify a video with attached art still encodes both real
+frames to H.264. Source bytes and deletion defaults are unchanged.
+
 ## MILESTONE-4 preparation: cancel a desktop preview without closing (2026-12-08)
 
 The desktop preview can stop an active scan without closing the window.

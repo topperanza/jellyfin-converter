@@ -134,7 +134,7 @@ preflight_hw_encoder() {
 get_optimal_crf() {
   local src="$1"
   local height
-  height=$(ffprobe -v error -select_streams v:0 \
+  height=$(ffprobe -v error -select_streams V:0 \
     -show_entries stream=height -of csv=p=0 "$src" 2>/dev/null || echo "720")
 
   if [[ "$height" -ge 2160 ]]; then
@@ -154,10 +154,8 @@ get_optimal_crf_from_data() {
   local height=""
   
   # Try to get height from first video stream
-  local idxs
-  idxs=$(probe_get_stream_indices "$probe_data" "video")
   local first_idx
-  first_idx=$(echo "$idxs" | head -n1)
+  first_idx=$(probe_get_primary_video_index "$probe_data")
   
   if [[ -n "$first_idx" ]]; then
     height=$(probe_get_stream_val "$probe_data" "$first_idx" "height")
@@ -181,7 +179,7 @@ get_video_bitrate_kbps() {
   local src="$1"
   local bitrate
 
-  bitrate=$(ffprobe -v error -select_streams v:0 -show_entries stream=bit_rate \
+  bitrate=$(ffprobe -v error -select_streams V:0 -show_entries stream=bit_rate \
     -of default=nw=1:nk=1 "$src" 2>/dev/null || true)
 
   if [[ -z "$bitrate" || "$bitrate" == "N/A" || ! "$bitrate" =~ ^[0-9]+$ ]]; then
@@ -201,10 +199,8 @@ get_video_bitrate_kbps_from_data() {
   local bitrate=""
   
   # Try video stream bitrate first
-  local idxs
-  idxs=$(probe_get_stream_indices "$probe_data" "video")
   local first_idx
-  first_idx=$(echo "$idxs" | head -n1)
+  first_idx=$(probe_get_primary_video_index "$probe_data")
   
   if [[ -n "$first_idx" ]]; then
     bitrate=$(probe_get_stream_val "$probe_data" "$first_idx" "bit_rate")
