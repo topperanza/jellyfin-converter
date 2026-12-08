@@ -138,6 +138,24 @@ PYTHON
   cmp "$scratch/first-output.mkv" "$output"
   cmp "$scratch/original.mkv" "$media"
   echo "Installed CLI recovery: failed input was not marked done; repaired input converted on retry"
+
+  # A different media file with the same basename targets the earlier output.
+  # Identify the skipped source without changing the existing output or index.
+  mkdir "$scratch/collision-input"
+  collision="$scratch/collision-input/test clip.mp4"
+  ffmpeg -nostdin -v error -f lavfi -i 'color=c=red:s=32x32:r=1:d=1' -c:v mpeg4 "$collision"
+  cp "$collision" "$scratch/collision-original.mp4"
+  for mode in --dry-run --no-dry-run; do
+    installed_cli "$mode" -- "$scratch/collision-input" >"$scratch/collision-$mode.txt" 2>&1 ||
+      { cat "$scratch/collision-$mode.txt" >&2; exit 1; }
+    grep -Fx "Skip (exists): $scratch/converted/./test clip.mkv (source: $collision)" "$scratch/collision-$mode.txt" ||
+      { cat "$scratch/collision-$mode.txt" >&2; exit 1; }
+    test "$(output_stamp)" = "$before"
+    cmp "$scratch/first-output.mkv" "$output"
+    cmp "$scratch/expected-processed" "$processed"
+    cmp "$scratch/collision-original.mp4" "$collision"
+  done
+  echo "Installed CLI collision: skipped source identified; existing output and index unchanged"
 )
 
 echo "Installer validation passed"

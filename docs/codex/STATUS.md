@@ -2,6 +2,15 @@
 
 _Last updated: 2026-12-08_
 
+## MILESTONE-4 preparation: identify inputs skipped by an existing output (2026-12-08)
+
+Preview and conversion report the source and destination together when an
+existing output prevents conversion. The installed CLI test uses generated
+MP4 and MKV clips with the same basename. Both modes name the skipped MP4
+and preserve the existing MKV, its inode and modification time, the
+processed index, and the original. This changes only the skip message,
+not destination naming, overwrite policy or parallel scheduling.
+
 ## MILESTONE-4 preparation: Installed CLI failed-input recovery (2026-12-08)
 
 An invalid generated file must fail without leaving a converted file,
