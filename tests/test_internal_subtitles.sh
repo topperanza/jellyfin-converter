@@ -47,7 +47,7 @@ cat >"$STUB_BIN/ffprobe" <<'EOF'
 src="${!#}"
 
   case "$*" in
-  *-select_streams\ v:0\ -show_entries\ stream=codec_name*)
+  *-select_streams\ V:0\ -show_entries\ stream=codec_name*)
     echo "h264"
     ;;
   *-select_streams*show_entries*stream=codec_name*)
@@ -94,7 +94,7 @@ FLAT
     echo "2|eng|Subtitle (eng)|0"
     echo "3|rus|Subtitle (rus)|1"
     ;;
-  *-select_streams\ v:0\ -show_entries\ stream=height*)
+  *-select_streams\ V:0\ -show_entries\ stream=height*)
     echo "2160"
     ;;
   *-select_streams\ a:0\ -show_entries\ stream=channels*)

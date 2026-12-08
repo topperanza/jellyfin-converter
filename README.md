@@ -38,7 +38,8 @@
 - Output verification is required before destructive cleanup.
 - Guardrails prevent recursive output churn.
 - Processed tracking is part of repeat-run safety.
-- A file without a readable video stream is not a conversion candidate. Preview
+- A file without a readable video stream is not a conversion candidate. Attached
+  cover art does not count as video. Preview
   reports the skip; conversion reports an error without writing a media output.
 - If conversion skips an input because its output already exists, preview
   and conversion name both paths. The skip does not mark the input processed.

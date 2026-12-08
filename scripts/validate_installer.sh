@@ -181,6 +181,55 @@ PYTHON
   cmp "$scratch/audio-original.mkv" "$audio"
   cmp "$scratch/expected-processed" "$processed"
   echo "Installed CLI: audio-only input skipped in preview and rejected on conversion"
+
+  # Some audio-only MP4 files report cover art as a video stream. Verify the
+  # fixture really has artwork and that both modes distinguish it from video.
+  art="$scratch/generated-cover.png"
+  ffmpeg -nostdin -v error -f lavfi -i 'color=c=red:s=32x32:r=1:d=1' \
+    -frames:v 1 -threads:v 1 "$art"
+  mkdir "$scratch/cover-only-input" "$scratch/covered-video-input"
+  covered_audio="$scratch/cover-only-input/covered audio.mp4"
+  ffmpeg -nostdin -v error -i "$audio" -i "$art" -map 0:a:0 -map 1:v:0 \
+    -c copy -disposition:v:0 attached_pic "$covered_audio"
+  ffprobe -v error -select_streams v:0 -show_entries stream_disposition=attached_pic \
+    -of default=nw=1:nk=1 "$covered_audio" | grep -Fx 1
+  cp "$covered_audio" "$scratch/covered-audio-original.mp4"
+  installed_cli -- "$scratch/cover-only-input" >"$scratch/cover-preview.txt" 2>&1 ||
+    { cat "$scratch/cover-preview.txt" >&2; exit 1; }
+  grep -Fx "Skip (no readable video stream): $covered_audio" "$scratch/cover-preview.txt" ||
+    { cat "$scratch/cover-preview.txt" >&2; exit 1; }
+  if grep -F "[DRY RUN] Would process: $covered_audio" "$scratch/cover-preview.txt"; then
+    echo "ERROR: Cover art appeared in the video conversion plan" >&2
+    exit 1
+  fi
+  if installed_cli --no-dry-run -- "$scratch/cover-only-input" >"$scratch/cover-run.txt" 2>&1; then
+    cat "$scratch/cover-run.txt" >&2
+    echo "ERROR: Cover art was accepted as video" >&2
+    exit 1
+  fi
+  grep -Fx "ERROR: No readable video stream: $covered_audio" "$scratch/cover-run.txt"
+  test ! -e "$scratch/converted/covered audio.mkv"
+  cmp "$scratch/covered-audio-original.mp4" "$covered_audio"
+  cmp "$scratch/expected-processed" "$processed"
+
+  covered_video="$scratch/covered-video-input/covered video.mp4"
+  ffmpeg -nostdin -v error -f lavfi -i 'color=s=64x48:r=2:d=1' -i "$art" \
+    -map 0:v:0 -map 1:v:0 -c:v:0 mpeg4 -c:v:1 copy -disposition:v:1 attached_pic "$covered_video"
+  ffprobe -v error -select_streams v -show_entries stream_disposition=attached_pic \
+    -of default=nw=1:nk=1 "$covered_video" | grep -Fx 1
+  cp "$covered_video" "$scratch/covered-video-original.mp4"
+  installed_cli --no-dry-run -- "$scratch/covered-video-input" >"$scratch/covered-video.txt" 2>&1 ||
+    { cat "$scratch/covered-video.txt" >&2; exit 1; }
+  ffprobe -v error -count_frames -select_streams v \
+    -show_entries stream=codec_name,width,height,nb_read_frames -of csv=p=0 \
+    "$scratch/converted/covered video.mkv" >"$scratch/covered-video-probe.txt"
+  printf '%s\n' 'h264,64,48,2' >"$scratch/expected-covered-video"
+  cmp "$scratch/expected-covered-video" "$scratch/covered-video-probe.txt"
+  cmp "$scratch/covered-video-original.mp4" "$covered_video"
+  printf '%s\n' "$covered_video" >>"$scratch/expected-processed"
+  cmp "$scratch/expected-processed" "$processed"
+  echo "Installed CLI: attached cover art is not video; real video with artwork converted"
+
 )
 
 echo "Installer validation passed"

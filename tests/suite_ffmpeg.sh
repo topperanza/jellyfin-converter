@@ -707,3 +707,14 @@ test_cli_dry_run_does_not_create_output_or_logs() (
   [[ ! -e "$tmp/output with spaces" ]] || fail "Preview created output for a processed file"
   assert_eq "$before" "$(cksum "$tmp/logs/.processed")" "Preview modified prior processed state"
 )
+
+test_cached_probe_chooses_real_video_after_attached_art() (
+  source "scripts/lib/ffprobe.sh"
+  local artwork video
+  artwork='streams.stream.0.codec_type="video"
+streams.stream.0.disposition.attached_pic=1'
+  video='streams.stream.2.codec_type="video"
+streams.stream.2.disposition.attached_pic=0'
+  assert_eq "" "$(probe_get_primary_video_index "$artwork")" "Attached art is not video"
+  assert_eq "2" "$(probe_get_primary_video_index "$artwork"$'\n'"$video")" "Select real video"
+)
