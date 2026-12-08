@@ -137,7 +137,7 @@ process_one() {
 
   # Skip if exists and not overwriting
   if [[ -f "$out" && "$OVERWRITE" != "1" ]]; then
-    echo "Skip (exists): $out"
+    printf 'Skip (exists): %s (source: %s)\n' "$out" "$src"
     return 0
   fi
 
