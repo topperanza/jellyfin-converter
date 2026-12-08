@@ -472,6 +472,13 @@ if [[ -z "${SCAN_DIR:-}" ]]; then
 fi
 resolve_outroot
 
+# An output root equal to the scan root can overwrite an input, including
+# a different input with the same basename. Refuse it before any writes.
+if [[ "$SCAN_DIR" -ef "$OUTROOT_PATH" ]]; then
+  echo "ERROR: Output root must not be the scan directory: $OUTROOT_PATH" >&2
+  exit 1
+fi
+
 if [[ "$SELF_CHECK_ONLY" == "1" ]]; then
   LOGFILE="$LOG_DIR/conversion.log"
   DONE_FILE="$LOG_DIR/.processed"

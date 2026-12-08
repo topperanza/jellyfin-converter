@@ -36,7 +36,9 @@
 - Delete is off by default.
 - Explicit confirmation is required for destructive actions.
 - Output verification is required before destructive cleanup.
-- Guardrails prevent recursive output churn.
+- Guardrails prevent recursive output churn. The output root cannot be the
+  scan directory itself, even via an alias. Overwrite never converts onto an
+  output path that refers to the same file as its current input.
 - Processed tracking is part of repeat-run safety.
 - A file without a readable video stream is not a conversion candidate. Attached
   cover art does not count as video. Preview

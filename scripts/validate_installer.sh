@@ -52,7 +52,8 @@ VERSION="v$(cat "$ROOT/VERSION")"
 
   installed_cli() {
     env -i PATH="$PATH" HOME="$HOME" LC_ALL=C HW_ACCEL=none \
-      OUTROOT="$scratch/converted" LOG_DIR="$scratch/conversion-logs" \
+      OUTROOT="${TEST_OUTROOT:-$scratch/converted}" OVERWRITE="${TEST_OVERWRITE:-0}" \
+      LOG_DIR="${TEST_LOG_DIR:-$scratch/conversion-logs}" \
       "$INSTALL_ROOT/bin/jellyfin-converter" "$@"
   }
 
@@ -229,6 +230,37 @@ PYTHON
   printf '%s\n' "$covered_video" >>"$scratch/expected-processed"
   cmp "$scratch/expected-processed" "$processed"
   echo "Installed CLI: attached cover art is not video; real video with artwork converted"
+
+  # Even with overwrite opted in, choosing the input root as the destination
+  # must stop before media, log or processed-state writes.
+  mkdir "$scratch/in-place-input" "$scratch/hardlink-out"
+  in_place="$scratch/in-place-input/protected.mkv"
+  cp "$scratch/original.mkv" "$in_place"
+  ln -s "$scratch/in-place-input" "$scratch/input-alias"
+  for mode in --dry-run --no-dry-run; do
+    if TEST_OUTROOT="$scratch/input-alias" TEST_LOG_DIR="$scratch/blocked-logs" \
+        TEST_OVERWRITE=1 installed_cli "$mode" -- "$scratch/in-place-input" \
+        >"$scratch/in-place-$mode.txt" 2>&1; then
+      cat "$scratch/in-place-$mode.txt" >&2
+      echo "ERROR: Installed CLI allowed the scan root as output" >&2
+      exit 1
+    fi
+    grep -Fx "ERROR: Output root must not be the scan directory: $scratch/input-alias" \
+      "$scratch/in-place-$mode.txt"
+    test ! -e "$scratch/blocked-logs"
+    cmp "$scratch/original.mkv" "$in_place"
+  done
+
+  ln "$in_place" "$scratch/hardlink-out/protected.mkv"
+  TEST_OUTROOT="$scratch/hardlink-out" TEST_OVERWRITE=1 installed_cli --no-dry-run \
+    -- "$scratch/in-place-input" >"$scratch/hardlink.txt" 2>&1 ||
+    { cat "$scratch/hardlink.txt" >&2; exit 1; }
+  grep -Fx "Skip (source is same as output): $in_place" "$scratch/hardlink.txt"
+  test "$in_place" -ef "$scratch/hardlink-out/protected.mkv"
+  cmp "$scratch/original.mkv" "$in_place"
+  cmp "$scratch/expected-processed" "$processed"
+  echo "Installed CLI: refuses in-place output and preserves same-file aliases"
+
 
 )
 

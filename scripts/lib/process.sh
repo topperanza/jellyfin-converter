@@ -123,8 +123,8 @@ process_one() {
     mkdir -p "$outdir"
   fi
   
-  # Skip if source and output are the same file
-  if [[ "$src" == "$out" ]]; then
+  # Include aliases and hard links, not just identical path spellings.
+  if [[ "$src" == "$out" || "$src" -ef "$out" ]]; then
     echo "Skip (source is same as output): $src"
     return 0
   fi
