@@ -166,6 +166,15 @@ process_one() {
      [[ -z "$height" || "$height" == "N/A" ]] && height="?"
   fi
 
+  if [[ -z "$vid_idx" && "$vcodec" == "unknown" ]]; then
+    if [[ "$DRY_RUN" == "1" ]]; then
+      printf 'Skip (no readable video stream): %s\n' "$src"
+      return 0
+    fi
+    printf 'ERROR: No readable video stream: %s\n' "$src" >&2
+    return 1
+  fi
+
   local aud_idx; aud_idx="$(probe_get_stream_indices "$probe_data" "audio" | head -n1)"
   if [[ -n "$aud_idx" ]]; then
      acodec="$(probe_get_stream_val "$probe_data" "$aud_idx" "codec_name")"
