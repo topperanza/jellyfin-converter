@@ -2,6 +2,14 @@
 
 _Last updated: 2026-12-08_
 
+## Relay completed CI for enrolled pull requests (2026-12-08)
+
+The default-branch relay emits a wake signal for a completed `CI` or
+`Release Dry Run` attempt on an enrolled same-repository PR. It does not
+alter required checks, publish packages, run PR code, or merge. Local YAML,
+Bash and ten mock API scenarios passed; live delivery requires the relay on
+main and a new enrolled PR with completed checks.
+
 ## MILESTONE-4 preparation: interpret padded policy numbers as decimal (2026-12-08)
 
 A target height of `080` previously triggered Bash octal arithmetic and
