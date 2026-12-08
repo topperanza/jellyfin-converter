@@ -68,6 +68,15 @@ Use **Codex Local app** for:
 - Avoid overly aggressive schedules; keep cadence intentional.
 - Manually test prompts before enabling recurring schedules.
 
+### CI completion wake
+
+Opt in only controlled automation PRs by using a same-repository
+`bot/reactive-...` branch targeting `main`. The default-branch relay emits
+one GitHub Actions bot comment per completed workflow attempt. A comment is
+only a wake signal. Verify the exact head, base, required checks and both
+`CI` and `Release Dry Run` before any merge. The fallback scheduled check
+remains independent. No workflow trusts PR content or artifacts to post.
+
 ## 4) Validation command set
 For a read-only operator preview, use `./run.sh --dry-run /path/to/videos`
 and capture the console output. This does not test output/log writability.
