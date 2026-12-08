@@ -261,6 +261,32 @@ PYTHON
   cmp "$scratch/expected-processed" "$processed"
   echo "Installed CLI: refuses in-place output and preserves same-file aliases"
 
+  # Padded decimal height applies exactly like an unpadded limit, even
+  # with an already compatible source that archive policy would remux.
+  mkdir "$scratch/policy-input"
+  policy_input="$scratch/policy-input/padded height.mkv"
+  policy_output="$scratch/converted/padded height.mkv"
+  ffmpeg -nostdin -v error -f lavfi -i 'color=s=128x96:r=1:d=1' \
+    -f lavfi -i 'sine=440:sample_rate=48000' -t 1 -c:v libx264 -c:a aac \
+    -metadata:s:a:0 language=eng "$policy_input"
+  cp "$policy_input" "$scratch/policy-original.mkv"
+  installed_cli --profile archive --target-height 000 -- "$scratch/policy-input" \
+    >"$scratch/policy-zero.txt" 2>&1 ||
+    { cat "$scratch/policy-zero.txt" >&2; exit 1; }
+  grep -F 'Target height: 0' "$scratch/policy-zero.txt"
+  grep -F '(method: remux)' "$scratch/policy-zero.txt"
+  test ! -e "$policy_output"
+  installed_cli --profile archive --target-height 080 --no-dry-run -- "$scratch/policy-input" \
+    >"$scratch/policy-encoded.txt" 2>&1 ||
+    { cat "$scratch/policy-encoded.txt" >&2; exit 1; }
+  grep -F 'Scaling video to 80p maximum height' "$scratch/policy-encoded.txt"
+  ffprobe -v error -select_streams V:0 -show_entries stream=codec_name,height \
+    -of csv=p=0 "$policy_output" | grep -Fx 'h264,80'
+  cmp "$scratch/policy-original.mkv" "$policy_input"
+  printf '%s\n' "$policy_input" >>"$scratch/expected-processed"
+  cmp "$scratch/expected-processed" "$processed"
+  echo "Installed CLI: padded decimal limits applied; 080 scaled to 80p and 000 remained disabled"
+
   # A directory named like the expected file must never be shown as
   # convertible or reach the encoder, even with overwrite enabled.
   mkdir "$scratch/blocked-input" "$scratch/converted/blocked clip.mkv" "$scratch/counting-ffmpeg"
