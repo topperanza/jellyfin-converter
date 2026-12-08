@@ -108,6 +108,36 @@ PYTHON
   cmp "$scratch/expected-processed" "$processed"
   cmp "$scratch/original.mkv" "$media"
   echo "Installed CLI rerun: prior output, processed index and source unchanged"
+
+  # Failed conversion must not mark an input done or leave a misleading output.
+  # Use a second generated input and retain the prior successful run's state.
+  mkdir "$scratch/retry-input"
+  retry="$scratch/retry-input/retry clip.mkv"
+  retry_output="$scratch/converted/retry clip.mkv"
+  printf '%s\n' 'Not a video: synthetic installer recovery test.' >"$retry"
+  cp "$retry" "$scratch/bad-original"
+  if installed_cli --no-dry-run -- "$scratch/retry-input" >"$scratch/failed-run.txt" 2>&1; then
+    cat "$scratch/failed-run.txt" >&2
+    echo "ERROR: Installed CLI reported success for invalid media" >&2
+    exit 1
+  fi
+  grep -F "Source: $retry" "$scratch/failed-run.txt"
+  test ! -e "$retry_output"
+  cmp "$scratch/bad-original" "$retry"
+  cmp "$scratch/expected-processed" "$processed"
+
+  cp "$scratch/original.mkv" "$retry"
+  installed_cli --no-dry-run -- "$scratch/retry-input" >"$scratch/retry.txt" 2>&1 ||
+    { cat "$scratch/retry.txt" >&2; exit 1; }
+  ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of default=nw=1:nk=1 \
+    "$retry_output" | grep -Fx h264
+  printf '%s\n' "$retry" >>"$scratch/expected-processed"
+  cmp "$scratch/expected-processed" "$processed"
+  cmp "$scratch/original.mkv" "$retry"
+  test "$(output_stamp)" = "$before"
+  cmp "$scratch/first-output.mkv" "$output"
+  cmp "$scratch/original.mkv" "$media"
+  echo "Installed CLI recovery: failed input was not marked done; repaired input converted on retry"
 )
 
 echo "Installer validation passed"

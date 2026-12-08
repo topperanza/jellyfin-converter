@@ -1,6 +1,14 @@
 # Codex Run Status
 
-_Last updated: 2026-12-07_
+_Last updated: 2026-12-08_
+
+## MILESTONE-4 preparation: Installed CLI failed-input recovery (2026-12-08)
+
+An invalid generated file must fail without leaving a converted file,
+changing its source, or being added to the processed index. Replacing it
+with a generated video at the same path allows a fresh invocation to
+convert it, record success once, and preserve the earlier output and source.
+This is isolated package verification, not a release.
 
 ## MILESTONE-4 preparation: Installed CLI repeat-run safety (2026-12-07)
 
