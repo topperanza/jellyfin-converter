@@ -2,6 +2,13 @@
 
 _Last updated: 2026-12-08_
 
+## Native macOS Tk preview verification (2026-12-08)
+
+The macOS CI matrix runs the same desktop preview tests against Aqua Tk.
+They cover the read-only generated-media preview and cancel/restart in one
+window. The directory chooser remains mocked; this does not verify its
+native dialog or an installed Python/Tk setup on an operator's machine.
+
 ## Relay completed CI for enrolled pull requests (2026-12-08)
 
 The default-branch relay emits a wake signal for a completed `CI` or
