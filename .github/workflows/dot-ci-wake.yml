@@ -1,0 +1,103 @@
+name: Dot CI wake relay
+
+on:
+  workflow_run:
+    workflows: ["CI", "Release Dry Run"]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  relay:
+    if: >-
+      ${{ github.event.workflow_run.event == 'pull_request' &&
+          github.event.workflow_run.head_repository.full_name == github.repository &&
+          startsWith(github.event.workflow_run.head_branch, 'bot/reactive-') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    concurrency:
+      group: dot-ci-wake-${{ github.event.workflow_run.id }}
+      cancel-in-progress: false
+    permissions:
+      actions: read
+      pull-requests: write
+    steps:
+      # workflow_run can have write permissions: no checkout, artifacts, PR code,
+      # third-party actions, or expression interpolation into shell source.
+      - name: Post the exact completed CI attempt for an enrolled PR
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          expected_repo=topperanza/jellyfin-converter
+          expected_owner=topperanza
+          expected_owner_id=66127336
+          [[ "$GITHUB_REPOSITORY" == "$expected_repo" ]]
+          endpoint="repos/$expected_repo"
+          marker='<!-- dot-ci-wake/v1 -->'
+
+          event="$(jq -er --arg repo "$expected_repo" '
+            select(.action == "completed" and .repository.full_name == $repo)
+            | .workflow_run
+            | select(.event == "pull_request" and .status == "completed"
+              and .head_repository.full_name == $repo
+              and (.head_branch | startswith("bot/reactive-")))
+            | [.id,.run_attempt,.head_sha,.head_branch,.conclusion] | @tsv
+          ' "$GITHUB_EVENT_PATH")"
+          IFS=$'\t' read -r run attempt head branch conclusion <<<"$event"
+          [[ "$run" =~ ^[1-9][0-9]*$ && "$attempt" =~ ^[1-9][0-9]*$ ]]
+          [[ "$head" =~ ^[a-f0-9]{40}$ && "$branch" =~ ^bot/reactive-[a-z0-9][a-z0-9-]*$ ]]
+          case "$conclusion" in
+            success|failure|cancelled|timed_out|action_required|neutral|skipped|stale|startup_failure) ;;
+            *) exit 1 ;;
+          esac
+
+          actual="$(gh api "$endpoint/actions/runs/$run")"
+          if ! jq -e --arg repo "$expected_repo" --arg head "$head" --arg branch "$branch" \
+            --arg conclusion "$conclusion" --argjson run "$run" --argjson attempt "$attempt" '
+              .id == $run and .run_attempt == $attempt and .event == "pull_request"
+              and .status == "completed" and .conclusion == $conclusion
+              and .head_sha == $head and .head_branch == $branch
+              and .repository.full_name == $repo and .head_repository.full_name == $repo
+            ' <<<"$actual" >/dev/null; then
+            echo "Stale or mismatched CI completion; no comment."
+            exit 0
+          fi
+
+          listing="$(gh api --method GET "$endpoint/pulls" -f state=open \
+            -f "head=$expected_owner:$branch" -f base=main -F per_page=20)"
+          pr="$(jq -r --arg repo "$expected_repo" --arg owner "$expected_owner" \
+            --arg head "$head" --arg branch "$branch" --argjson owner_id "$expected_owner_id" '
+              [.[] | select(.state == "open" and .user.login == $owner and .user.id == $owner_id
+                and .head.repo.full_name == $repo and .head.ref == $branch and .head.sha == $head
+                and .base.repo.full_name == $repo and .base.ref == "main")]
+              | if length == 1 then .[0].number else 0 end
+            ' <<<"$listing")"
+          if [[ "$pr" == 0 ]]; then
+            echo "No unique eligible open pull request; no comment."
+            exit 0
+          fi
+          [[ "$pr" =~ ^[1-9][0-9]*$ ]]
+
+          current="$(gh api "$endpoint/pulls/$pr")"
+          base="$(jq -er --arg repo "$expected_repo" --arg owner "$expected_owner" \
+            --arg head "$head" --arg branch "$branch" --argjson owner_id "$expected_owner_id" '
+              select(.state == "open" and .user.login == $owner and .user.id == $owner_id
+              and .head.repo.full_name == $repo and .head.ref == $branch and .head.sha == $head
+              and .base.repo.full_name == $repo and .base.ref == "main") | .base.sha
+            ' <<<"$current")"
+          [[ "$base" =~ ^[a-f0-9]{40}$ ]]
+          # Dedupe the run/attempt, even if main advances while the head is unchanged.
+          existing="$(gh api --paginate "$endpoint/issues/$pr/comments" |
+            jq -sc --arg marker "$marker" --arg head "$head" --arg run "$run" --arg attempt "$attempt" '
+              any(.[][]; .user.id == 41898282 and (.body | split("\n") as $lines
+                | $lines[0] == $marker and ($lines[1] | startswith("head=" + $head + " base="))
+                and ($lines[1] | endswith(" run=" + $run + " attempt=" + $attempt))))
+            ')"
+          [[ "$existing" == true || "$existing" == false ]]
+          [[ "$existing" == false ]] || exit 0
+
+          printf -v body '%s\nhead=%s base=%s run=%s attempt=%s\n\nGitHub Actions reported **%s**. [Run](https://github.com/%s/actions/runs/%s/attempts/%s). The receiver checks the exact revision and every required job independently.' \
+            "$marker" "$head" "$base" "$run" "$attempt" "$conclusion" "$expected_repo" "$run" "$attempt"
+          gh api --method POST "$endpoint/issues/$pr/comments" -f "body=$body" --jq .html_url
