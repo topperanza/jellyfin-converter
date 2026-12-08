@@ -87,6 +87,27 @@ if "matroska" not in info["format_name"].split(",") or not 0.95 <= float(info["d
     raise SystemExit(f"Unexpected installed output format or duration: {info}")
 print("Installed CLI: one-second H.264 Matroska verified; source unchanged")
 PYTHON
+
+  # Verify a fresh process honors the prior successful run, instead of just
+  # emitting another valid encode. Freeze mtime to catch in-place rewriting.
+  processed="$scratch/conversion-logs/.processed"
+  printf '%s\n' "$media" >"$scratch/expected-processed"
+  cmp "$scratch/expected-processed" "$processed"
+  touch -t 200001010000 "$output"
+  output_stamp() {
+    python3 -c 'import os, sys; s = os.stat(sys.argv[1]); print(s.st_ino, s.st_size, s.st_mtime_ns)' "$output"
+  }
+  before="$(output_stamp)"
+  cp "$output" "$scratch/first-output.mkv"
+
+  installed_cli --no-dry-run -- "$scratch/input with spaces" >"$scratch/rerun.txt" 2>&1 ||
+    { cat "$scratch/rerun.txt" >&2; exit 1; }
+  grep -Fx "Skip (already processed): $media" "$scratch/rerun.txt"
+  test "$(output_stamp)" = "$before"
+  cmp "$scratch/first-output.mkv" "$output"
+  cmp "$scratch/expected-processed" "$processed"
+  cmp "$scratch/original.mkv" "$media"
+  echo "Installed CLI rerun: prior output, processed index and source unchanged"
 )
 
 echo "Installer validation passed"
