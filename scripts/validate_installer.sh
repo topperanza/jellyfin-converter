@@ -261,6 +261,42 @@ PYTHON
   cmp "$scratch/expected-processed" "$processed"
   echo "Installed CLI: refuses in-place output and preserves same-file aliases"
 
+  # A directory named like the expected file must never be shown as
+  # convertible or reach the encoder, even with overwrite enabled.
+  mkdir "$scratch/blocked-input" "$scratch/converted/blocked clip.mkv" "$scratch/counting-ffmpeg"
+  blocked_input="$scratch/blocked-input/blocked clip.mkv"
+  blocked_dest="$scratch/converted/blocked clip.mkv"
+  cp "$scratch/original.mkv" "$blocked_input"
+  printf '%s\n' 'Existing directory contents' >"$blocked_dest/keep"
+  cp "$blocked_dest/keep" "$scratch/expected-keep"
+  cat >"$scratch/counting-ffmpeg/ffmpeg" <<'STUB'
+#!/usr/bin/env bash
+touch "${0%/*}/invoked"
+exit 1
+STUB
+  chmod +x "$scratch/counting-ffmpeg/ffmpeg"
+  TEST_OVERWRITE=1 TEST_LOG_DIR="$scratch/destination-preview-logs" \
+    installed_cli -- "$scratch/blocked-input" >"$scratch/blocked-preview.txt" 2>&1 ||
+    { cat "$scratch/blocked-preview.txt" >&2; exit 1; }
+  grep -F 'Skip (destination is a directory):' "$scratch/blocked-preview.txt"
+  grep -F "(source: $blocked_input)" "$scratch/blocked-preview.txt"
+  ! grep -F '[DRY RUN] Would process:' "$scratch/blocked-preview.txt" || exit 1
+  test ! -e "$scratch/destination-preview-logs"
+  if TEST_OVERWRITE=1 TEST_PATH="$scratch/counting-ffmpeg:$PATH" \
+      installed_cli --no-dry-run -- "$scratch/blocked-input" >"$scratch/blocked-convert.txt" 2>&1; then
+    cat "$scratch/blocked-convert.txt" >&2
+    echo "ERROR: Conversion accepted a directory as its output file" >&2
+    exit 1
+  fi
+  grep -F 'ERROR: Destination is a directory:' "$scratch/blocked-convert.txt"
+  test ! -e "$scratch/counting-ffmpeg/invoked"
+  cmp "$scratch/original.mkv" "$blocked_input"
+  cmp "$scratch/expected-keep" "$blocked_dest/keep"
+  test "$(find "$blocked_dest" -mindepth 1 -print)" = "$blocked_dest/keep"
+  cmp "$scratch/expected-processed" "$processed"
+  test -z "$(find "$scratch/converted" -name '.jellyfin-converter.*' -print)"
+  echo "Installed CLI: skips directory destinations in preview and rejects conversion before encoding"
+
   # Make FFmpeg write a partial file and fail while replacing a valid output.
   # The old output must remain intact until a replacement is verified.
   mkdir "$scratch/overwrite-input" "$scratch/failing-ffmpeg"
