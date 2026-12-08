@@ -2,6 +2,15 @@
 
 _Last updated: 2026-12-08_
 
+## MILESTONE-4 preparation: refuse in-place output (2026-12-08)
+
+An input MKV previously appeared in a preview targeting its own path when
+the operator chose the scan directory for output. Both modes now reject
+that configuration before writing anything, including an alternate
+directory spelling or symlink. An individual destination linked to its
+source is also skipped with overwrite enabled; the source and processed
+index stay unchanged. Normal separate and nested output roots are unchanged.
+
 ## MILESTONE-4 preparation: distinguish attached cover art from video (2026-12-08)
 
 Generated audio with an attached PNG cover previously appeared as a video
