@@ -51,7 +51,7 @@ VERSION="v$(cat "$ROOT/VERSION")"
   cp "$media" "$scratch/original.mkv"
 
   installed_cli() {
-    env -i PATH="$PATH" HOME="$HOME" LC_ALL=C HW_ACCEL=none \
+    env -i PATH="${TEST_PATH:-$PATH}" HOME="$HOME" LC_ALL=C HW_ACCEL=none \
       OUTROOT="${TEST_OUTROOT:-$scratch/converted}" OVERWRITE="${TEST_OVERWRITE:-0}" \
       LOG_DIR="${TEST_LOG_DIR:-$scratch/conversion-logs}" \
       "$INSTALL_ROOT/bin/jellyfin-converter" "$@"
@@ -260,6 +260,46 @@ PYTHON
   cmp "$scratch/original.mkv" "$in_place"
   cmp "$scratch/expected-processed" "$processed"
   echo "Installed CLI: refuses in-place output and preserves same-file aliases"
+
+  # Make FFmpeg write a partial file and fail while replacing a valid output.
+  # The old output must remain intact until a replacement is verified.
+  mkdir "$scratch/overwrite-input" "$scratch/failing-ffmpeg"
+  overwrite_input="$scratch/overwrite-input/replace clip.mkv"
+  overwrite_output="$scratch/converted/replace clip.mkv"
+  cp "$scratch/original.mkv" "$overwrite_input"
+  ffmpeg -nostdin -v error -f lavfi -i 'color=c=blue:s=64x48:r=1:d=1' \
+    -c:v libx264 "$overwrite_output"
+  cp "$overwrite_output" "$scratch/previous-output.mkv"
+  cat >"$scratch/failing-ffmpeg/ffmpeg" <<'STUB'
+#!/usr/bin/env bash
+target="${@: -1}"
+printf '%s\n' 'Synthetic partial conversion' >"$target"
+exit 1
+STUB
+  chmod +x "$scratch/failing-ffmpeg/ffmpeg"
+  if TEST_PATH="$scratch/failing-ffmpeg:$PATH" TEST_OVERWRITE=1 \
+      installed_cli --no-dry-run -- "$scratch/overwrite-input" >"$scratch/overwrite-fail.txt" 2>&1; then
+    cat "$scratch/overwrite-fail.txt" >&2
+    echo "ERROR: Failed replacement reported success" >&2
+    exit 1
+  fi
+  grep -F 'Transcode failed!' "$scratch/overwrite-fail.txt"
+  cmp "$scratch/previous-output.mkv" "$overwrite_output"
+  cmp "$scratch/original.mkv" "$overwrite_input"
+  cmp "$scratch/expected-processed" "$processed"
+  test -z "$(find "$scratch/converted" -name '.jellyfin-converter.*' -print)"
+
+  TEST_OVERWRITE=1 installed_cli --no-dry-run -- "$scratch/overwrite-input" \
+    >"$scratch/overwrite-success.txt" 2>&1 ||
+    { cat "$scratch/overwrite-success.txt" >&2; exit 1; }
+  ffprobe -v error -select_streams V:0 -show_entries stream=codec_name,width,height \
+    -of csv=p=0 "$overwrite_output" | grep -Fx 'h264,32,32'
+  cmp "$scratch/original.mkv" "$overwrite_input"
+  printf '%s\n' "$overwrite_input" >>"$scratch/expected-processed"
+  cmp "$scratch/expected-processed" "$processed"
+  test -z "$(find "$scratch/converted" -name '.jellyfin-converter.*' -print)"
+  echo "Installed CLI: failed overwrite preserved prior output; verified retry replaced it"
+
 
 
 )

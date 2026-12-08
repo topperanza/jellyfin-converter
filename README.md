@@ -35,7 +35,8 @@
   output directories, logs, or processed state.
 - Delete is off by default.
 - Explicit confirmation is required for destructive actions.
-- Output verification is required before destructive cleanup.
+- Output verification is required before destructive cleanup. An existing
+  output is replaced only after the new file passes verification.
 - Guardrails prevent recursive output churn. The output root cannot be the
   scan directory itself, even via an alias. Overwrite never converts onto an
   output path that refers to the same file as its current input.
