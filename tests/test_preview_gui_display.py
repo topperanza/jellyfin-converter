@@ -2,7 +2,9 @@
 import hashlib
 import os
 from pathlib import Path
+import signal
 import subprocess
+import sys
 import tempfile
 import tkinter as tk
 from tkinter import filedialog
@@ -57,7 +59,10 @@ class PreviewGuiDisplayTests(unittest.TestCase):
 
                 def click_preview():
                     widgets = root.winfo_children()
-                    button = next(widget for widget in widgets if isinstance(widget, tk.Button))
+                    button = next(
+                        widget for widget in widgets
+                        if isinstance(widget, tk.Button) and widget["text"].startswith("Choose")
+                    )
                     label = next(widget for widget in widgets if isinstance(widget, tk.Label))
                     output = next(
                         child for widget in widgets for child in widget.winfo_children()
@@ -87,3 +92,95 @@ class PreviewGuiDisplayTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256(media.read_bytes()).digest(), before)
             self.assertFalse((sandbox / "out").exists())
             self.assertFalse((sandbox / "logs").exists())
+
+
+    def test_cancel_active_preview_without_closing_and_start_another(self):
+        root = tk.Tk()
+        errors = []
+        processes = []
+
+        def start(_folder):
+            code = ("import time; print('Partial preview', flush=True); time.sleep(30)"
+                    if not processes else "print('New preview', flush=True)")
+            process = subprocess.Popen(
+                [sys.executable, "-c", code], stdout=subprocess.PIPE,
+                text=True, start_new_session=True,
+            )
+            processes.append(process)
+            return process
+
+        def close():
+            root.tk.call(root.protocol("WM_DELETE_WINDOW"))
+
+        def on_error(_exc_type, exc, traceback):
+            errors.append(exc.with_traceback(traceback))
+            close()
+
+        def wait_until(predicate, next_step):
+            if predicate():
+                next_step()
+            else:
+                root.after(30, wait_until, predicate, next_step)
+
+        def exercise():
+            buttons = {widget["text"]: widget for widget in root.winfo_children()
+                       if isinstance(widget, tk.Button)}
+            choose = buttons["Choose folder and preview…"]
+            cancel = buttons["Cancel preview"]
+            label = next(widget for widget in root.winfo_children() if isinstance(widget, tk.Label))
+            output = next(
+                child for widget in root.winfo_children() for child in widget.winfo_children()
+                if isinstance(child, ScrolledText)
+            )
+            status = lambda: root.getvar(label["textvariable"])
+            displayed = lambda: output.get("1.0", "end")
+
+            def finish():
+                self.assertEqual(status(), "Preview finished.")
+                self.assertIn("New preview", displayed())
+                self.assertNotIn("Partial preview", displayed())
+                self.assertEqual(cancel["state"], "disabled")
+                close()
+
+            def restart():
+                self.assertEqual(status(), "Preview cancelled.")
+                self.assertIn("Partial preview", displayed())
+                self.assertEqual(processes[0].returncode, -signal.SIGTERM)
+                choose.invoke()
+                wait_until(lambda: choose["state"] == "normal", finish)
+
+            def cancel_active():
+                self.assertEqual(choose["state"], "disabled")
+                self.assertEqual(cancel["state"], "normal")
+                cancel.invoke()
+                self.assertEqual(cancel["state"], "disabled")
+                self.assertEqual(choose["state"], "disabled")
+                self.assertEqual(status(), "Cancelling preview…")
+                wait_until(lambda: choose["state"] == "normal", restart)
+
+            self.assertEqual(cancel["state"], "disabled")
+            choose.invoke()
+            wait_until(lambda: "Partial preview" in displayed(), cancel_active)
+
+        def fail_waiting():
+            on_error(None, AssertionError("Cancel/restart did not finish in 20 seconds"), None)
+
+        root.report_callback_exception = on_error
+        with tempfile.TemporaryDirectory() as folder:
+            try:
+                with (
+                    patch.object(tk, "Tk", return_value=root),
+                    patch.object(filedialog, "askdirectory", return_value=folder),
+                    patch.object(preview_gui, "start_preview", side_effect=start),
+                ):
+                    root.after_idle(exercise)
+                    root.after(20_000, fail_waiting)
+                    preview_gui.open_window(tk, filedialog, ScrolledText)
+            finally:
+                for process in processes:
+                    preview_gui.stop_preview(process)
+                    process.wait(timeout=5)
+                    process.stdout.close()
+        if errors:
+            raise errors[0]
+        self.assertEqual(len(processes), 2)

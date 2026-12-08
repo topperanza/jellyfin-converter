@@ -101,8 +101,9 @@ With a graphical Linux or macOS session, launch
 `python3 scripts/preview_gui.py` from the checkout and choose a disposable
 folder with generated media. Verify that cancelling the picker starts nothing,
 a selected clip is listed in the preview, and no new output or log directory
-appears. For a longer preview, close the window and verify that the preview
-process ends. No real library is needed.
+appears. For a longer preview, select **Cancel preview**, verify the process
+ends, and preview another folder without reopening the window. Closing the
+window during a preview must also stop the process. No real library is needed.
 
 Milestone-targeted validation:
 ```bash

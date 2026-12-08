@@ -2,6 +2,15 @@
 
 _Last updated: 2026-12-08_
 
+## MILESTONE-4 preparation: cancel a desktop preview without closing (2026-12-08)
+
+The desktop preview can stop an active scan without closing the window.
+The folder picker is re-enabled after the process ends and the user can
+start another preview. Partial output stays visible until the next scan.
+The Tk regression exercises cancellation of a controlled child, then a
+second scan. The existing generated-media test still verifies the actual
+CLI preview is read-only. No conversion or deletion controls were added.
+
 ## MILESTONE-4 preparation: exclude audio-only inputs from a video run (2026-12-08)
 
 A generated audio-only Matroska file previously appeared in the preview
