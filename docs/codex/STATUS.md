@@ -2,6 +2,15 @@
 
 _Last updated: 2026-12-08_
 
+## MILESTONE-4 preparation: exclude audio-only inputs from a video run (2026-12-08)
+
+A generated audio-only Matroska file previously appeared in the preview
+as a video transcode. The installed CLI now skips it in preview and
+returns an error when conversion is requested. Both checks preserve its
+bytes and the processed index and create no media output. A readable
+video found by either the batch probe or the existing fallback remains
+eligible for the usual codec policy. No changes to deletion defaults.
+
 ## MILESTONE-4 preparation: identify inputs skipped by an existing output (2026-12-08)
 
 Preview and conversion report the source and destination together when an

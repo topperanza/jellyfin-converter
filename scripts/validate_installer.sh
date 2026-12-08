@@ -156,6 +156,31 @@ PYTHON
     cmp "$scratch/collision-original.mp4" "$collision"
   done
   echo "Installed CLI collision: skipped source identified; existing output and index unchanged"
+
+  # A Matroska audio file named .mkv should not appear as a video conversion.
+  mkdir "$scratch/no-video-input"
+  audio="$scratch/no-video-input/audio only.mkv"
+  ffmpeg -nostdin -v error -f lavfi -i 'sine=frequency=440:sample_rate=44100:duration=1' \
+    -c:a aac "$audio"
+  cp "$audio" "$scratch/audio-original.mkv"
+  installed_cli -- "$scratch/no-video-input" >"$scratch/audio-preview.txt" 2>&1 ||
+    { cat "$scratch/audio-preview.txt" >&2; exit 1; }
+  grep -Fx "Skip (no readable video stream): $audio" "$scratch/audio-preview.txt" ||
+    { cat "$scratch/audio-preview.txt" >&2; exit 1; }
+  if grep -F "[DRY RUN] Would process: $audio" "$scratch/audio-preview.txt"; then
+    echo "ERROR: Audio-only input appeared in the video conversion plan" >&2
+    exit 1
+  fi
+  if installed_cli --no-dry-run -- "$scratch/no-video-input" >"$scratch/audio-run.txt" 2>&1; then
+    cat "$scratch/audio-run.txt" >&2
+    echo "ERROR: Audio-only input was accepted for video conversion" >&2
+    exit 1
+  fi
+  grep -Fx "ERROR: No readable video stream: $audio" "$scratch/audio-run.txt"
+  test ! -e "$scratch/converted/audio only.mkv"
+  cmp "$scratch/audio-original.mkv" "$audio"
+  cmp "$scratch/expected-processed" "$processed"
+  echo "Installed CLI: audio-only input skipped in preview and rejected on conversion"
 )
 
 echo "Installer validation passed"
