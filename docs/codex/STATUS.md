@@ -2,6 +2,13 @@
 
 _Last updated: 2026-12-08_
 
+## MILESTONE-4 preparation: identify a directory at the output path (2026-12-08)
+
+Preview now reports a directory occupying a planned file path as skipped.
+Conversion rejects it before starting FFmpeg, even with overwrite enabled.
+A generated installed-CLI check preserves the source, directory contents,
+and processed index. The final publish-time destination check still runs.
+
 ## MILESTONE-4 preparation: preserve an output on failed overwrite (2026-12-08)
 
 An opted-in overwrite previously sent FFmpeg directly to the existing

@@ -135,6 +135,17 @@ process_one() (
     return 0
   fi
 
+  # A directory (including a link to one) cannot hold this output file.
+  # Keep the publish-time check in case the destination changes later.
+  if [[ -d "$out" ]]; then
+    if [[ "$DRY_RUN" == "1" ]]; then
+      printf 'Skip (destination is a directory): %s (source: %s)\n' "$out" "$src"
+      return 0
+    fi
+    printf 'ERROR: Destination is a directory: %s (source: %s)\n' "$out" "$src" >&2
+    return 1
+  fi
+
   # Skip if exists and not overwriting
   if [[ -f "$out" && "$OVERWRITE" != "1" ]]; then
     printf 'Skip (exists): %s (source: %s)\n' "$out" "$src"
