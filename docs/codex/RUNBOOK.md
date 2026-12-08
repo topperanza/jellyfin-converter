@@ -77,6 +77,11 @@ only a wake signal. Verify the exact head, base, required checks and both
 `CI` and `Release Dry Run` before any merge. The fallback scheduled check
 remains independent. No workflow trusts PR content or artifacts to post.
 
+If a hosted job is cancelled before any steps or logs appear, do not treat it
+as a passing check or as a test failure. Re-run the cancelled job on the same
+commit and verify its result in the latest attempt. Leave the merge blocked
+if a required job is still cancelled, missing, or incomplete.
+
 ## 4) Validation command set
 For a read-only operator preview, use `./run.sh --dry-run /path/to/videos`
 and capture the console output. This does not test output/log writability.
