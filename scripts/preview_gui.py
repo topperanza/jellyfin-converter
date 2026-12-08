@@ -28,12 +28,14 @@ def start_preview(folder):
 
 
 def stop_preview(process):
-    """Stop the preview and subprocesses such as ffprobe when the window closes."""
-    if process.poll() is None:
-        try:
-            os.killpg(process.pid, signal.SIGTERM)
-        except ProcessLookupError:
-            pass
+    """Signal the active preview process group; return whether it was signalled."""
+    if process.poll() is not None:
+        return False
+    try:
+        os.killpg(process.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        return False
+    return True
 
 
 def open_window(tk, filedialog, ScrolledText):
@@ -42,6 +44,7 @@ def open_window(tk, filedialog, ScrolledText):
     root.geometry("780x500")
     events = queue.SimpleQueue()
     active = None
+    cancelled = False
     status = tk.StringVar(value="Preview only. Media files are not changed.")
     output = ScrolledText(root, wrap="word", state="disabled")
     root.columnconfigure(0, weight=1)
@@ -54,7 +57,7 @@ def open_window(tk, filedialog, ScrolledText):
         events.put(process.wait())
 
     def poll():
-        nonlocal active
+        nonlocal active, cancelled
         lines = []
         completed = None
         for _ in range(250):
@@ -76,7 +79,12 @@ def open_window(tk, filedialog, ScrolledText):
         else:
             active = None
             button.configure(state="normal")
-            status.set("Preview finished." if completed == 0 else f"Preview failed (exit {completed}).")
+            cancel_button.configure(state="disabled")
+            if cancelled:
+                status.set("Preview cancelled.")
+                cancelled = False
+            else:
+                status.set("Preview finished." if completed == 0 else f"Preview failed (exit {completed}).")
 
     def choose_and_preview():
         nonlocal active
@@ -93,8 +101,16 @@ def open_window(tk, filedialog, ScrolledText):
             return
         status.set(f"Previewing: {folder}")
         button.configure(state="disabled")
+        cancel_button.configure(state="normal")
         threading.Thread(target=collect, args=(active,), daemon=True).start()
         root.after(100, poll)
+
+    def cancel_preview():
+        nonlocal cancelled
+        if active is not None and stop_preview(active):
+            cancelled = True
+            status.set("Cancelling preview…")
+        cancel_button.configure(state="disabled")
 
     def close():
         if active is not None:
@@ -103,8 +119,12 @@ def open_window(tk, filedialog, ScrolledText):
 
     button = tk.Button(root, text="Choose folder and preview…", command=choose_and_preview)
     button.grid(row=0, column=0, sticky="w", padx=12, pady=(12, 4))
-    tk.Label(root, textvariable=status, anchor="w").grid(row=1, column=0, sticky="ew", padx=12)
-    output.grid(row=2, column=0, sticky="nsew", padx=12, pady=12)
+    cancel_button = tk.Button(root, text="Cancel preview", command=cancel_preview, state="disabled")
+    cancel_button.grid(row=0, column=1, sticky="e", padx=12, pady=(12, 4))
+    tk.Label(root, textvariable=status, anchor="w").grid(
+        row=1, column=0, columnspan=2, sticky="ew", padx=12
+    )
+    output.grid(row=2, column=0, columnspan=2, sticky="nsew", padx=12, pady=12)
     root.protocol("WM_DELETE_WINDOW", close)
     root.mainloop()
 

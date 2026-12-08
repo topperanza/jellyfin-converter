@@ -6,7 +6,8 @@ After installing, run `jellyfin-converter --preview-gui` on Linux or macOS.
 From a checkout, use `./run.sh --preview-gui` instead. The preview needs
 Python 3 and Tk in addition to the usual FFmpeg tools; the CLI does not need
 Python or Tk. Choose a folder to see
-the canonical CLI preview without writing media or logs. Closing the window
+the canonical CLI preview without writing media or logs. Select **Cancel preview**
+to stop the current scan without closing the window. Closing the window also
 stops an active preview. The app preserves your output and log path settings
 for preview decisions but forces deletion off. Check Tk separately with
 `python3 -m tkinter`. The preview has no conversion or deletion controls;
