@@ -62,5 +62,7 @@ jobs:
           ./scripts/package_release.sh ./dist
 
       - name: Validate installer in clean path
+        env:
+          JELLYFIN_NATIVE_PICKER_SMOKE: ${{ runner.os == 'macOS' && github.event_name == 'pull_request' && github.head_ref == 'test/jellyfin-installed-picker' && '1' || '0' }}
         run: |
           ./scripts/validate_installer.sh ./dist
