@@ -61,6 +61,29 @@ jobs:
         run: |
           ./scripts/package_release.sh ./dist
 
+      - name: Set up Python for the native installer smoke
+        if: runner.os == 'macOS' && github.event_name == 'pull_request' && github.head_ref == 'test/jellyfin-installed-picker'
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.12'
+
+      - name: Verify Aqua Tk on the installer PATH
+        if: runner.os == 'macOS' && github.event_name == 'pull_request' && github.head_ref == 'test/jellyfin-installed-picker'
+        run: |
+          python3 - <<'PYTHON'
+          import sys
+          import tkinter as tk
+
+          root = tk.Tk()
+          try:
+              actual = root.tk.call("tk", "windowingsystem")
+              print(f"Installer Python: {sys.executable}; Tk {tk.TkVersion}; {actual}")
+              if actual != "aqua":
+                  raise SystemExit(f"Expected Aqua Tk, got {actual}")
+          finally:
+              root.destroy()
+          PYTHON
+
       - name: Validate installer in clean path
         env:
           JELLYFIN_NATIVE_PICKER_SMOKE: ${{ runner.os == 'macOS' && github.event_name == 'pull_request' && github.head_ref == 'test/jellyfin-installed-picker' && '1' || '0' }}
