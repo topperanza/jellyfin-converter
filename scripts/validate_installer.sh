@@ -100,10 +100,15 @@ PYTHON
   test ! -e "$scratch/conversion-logs"
   cmp "$scratch/original.mkv" "$media"
 
+  native_picker_status=0
   if [[ "${JELLYFIN_NATIVE_PICKER_SMOKE:-0}" == 1 ]]; then
     OUTROOT="$scratch/converted" LOG_DIR="$scratch/conversion-logs" HW_ACCEL=none \
       python3 "$ROOT/tests/native_picker_smoke.py" \
-        "$INSTALL_ROOT/bin/jellyfin-converter" "$scratch/input with spaces"
+        "$INSTALL_ROOT/bin/jellyfin-converter" "$scratch/input with spaces" ||
+      native_picker_status=$?
+    if [[ "$native_picker_status" != 0 ]]; then
+      echo "Native picker failed; running installed CLI conversion as an independent control" >&2
+    fi
     test ! -e "$scratch/converted"
     test ! -e "$scratch/conversion-logs"
     cmp "$scratch/original.mkv" "$media"
@@ -135,7 +140,11 @@ print("Installed CLI: one-second H.264 Matroska verified; source unchanged")
 PYTHON
 
   ffmpeg -nostdin -v error -xerror -i "$output" -map 0:v:0 -f null -
-  echo "Packaged preview bridge to explicit CLI conversion: output decoded; source unchanged"
+  if [[ "$native_picker_status" != 0 ]]; then
+    echo "Independent installed CLI control: output decoded; source unchanged"
+  else
+    echo "Packaged preview bridge to explicit CLI conversion: output decoded; source unchanged"
+  fi
 
   # Verify a fresh process honors the prior successful run, instead of just
   # emitting another valid encode. Freeze mtime to catch in-place rewriting.
@@ -412,6 +421,10 @@ STUB
 
 
 
+  if [[ "$native_picker_status" != 0 ]]; then
+    echo "ERROR: Native picker remains unverified; independent CLI checks did not waive it" >&2
+    exit "$native_picker_status"
+  fi
 )
 
 echo "Installer validation passed"

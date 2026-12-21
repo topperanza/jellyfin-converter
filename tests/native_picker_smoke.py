@@ -7,11 +7,22 @@ import subprocess
 import sys
 import tempfile
 import time
+import traceback
+
+
+def trace(message):
+    print(f"Native picker smoke: {message}", file=sys.stderr, flush=True)
 
 
 def send_picker_keys(pid, folder):
     quartz = C.CDLL("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
     core = C.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
+    # Permission reporting is diagnostic: posting to a PID may behave
+    # differently from posting to the global event stream.
+    preflight = quartz.CGPreflightPostEventAccess
+    preflight.argtypes = []
+    preflight.restype = C.c_bool
+    trace(f"keyboard helper target PID {pid}; event-post preflight={preflight()}")
     quartz.CGEventCreateKeyboardEvent.argtypes = [C.c_void_p, C.c_uint16, C.c_bool]
     quartz.CGEventCreateKeyboardEvent.restype = C.c_void_p
     quartz.CGEventSetFlags.argtypes = [C.c_void_p, C.c_uint64]
@@ -45,19 +56,46 @@ def send_picker_keys(pid, folder):
     key(36)
     time.sleep(1)
     key(36)
+    trace("keyboard helper posted the final Return to the test process")
 
 
 def instrument_tk():
     import tkinter as tk
+    from tkinter import filedialog
     from tkinter.scrolledtext import ScrolledText
 
     make_root = tk.Tk
     folder = Path(os.environ["JELLYFIN_SMOKE_FOLDER"])
+    askdirectory = filedialog.askdirectory
+    selected_fixture = False
+
+    def trace_directory(*args, **kwargs):
+        nonlocal selected_fixture
+        trace("entering the real Aqua folder chooser")
+        selected = askdirectory(*args, **kwargs)
+        selected_fixture = bool(selected) and Path(selected).resolve() == folder
+        if not selected:
+            trace("native folder chooser returned no selection")
+        elif not selected_fixture:
+            trace("native folder chooser returned an unexpected directory")
+        else:
+            trace("native folder chooser returned the expected synthetic directory")
+        return selected
+
+    filedialog.askdirectory = trace_directory
 
     def root_factory(*args, **kwargs):
         root = make_root(*args, **kwargs)
         if root.tk.call("tk", "windowingsystem") != "aqua":
             raise RuntimeError("Native test requires Aqua Tk")
+        trace("Aqua root created")
+
+        def fail_callback(exc_type, exc_value, exc_traceback):
+            trace("Tk callback failed")
+            traceback.print_exception(exc_type, exc_value, exc_traceback)
+            root.quit()
+
+        root.report_callback_exception = fail_callback
 
         def drive():
             widgets = root.winfo_children()
@@ -67,6 +105,7 @@ def instrument_tk():
             output = next(c for w in widgets for c in w.winfo_children()
                           if isinstance(c, ScrolledText))
             root.focus_force()
+            trace(f"GUI requested focus; Tk window viewable={bool(root.winfo_viewable())}")
             key_env = os.environ.copy()
             key_env.pop("PYTHONPATH", None)
             helper = subprocess.Popen(
@@ -74,7 +113,7 @@ def instrument_tk():
                 env=key_env,
             )
             try:
-                button.invoke()  # Real production callback, with no picker override.
+                button.invoke()  # Production callback still calls the real picker.
             finally:
                 if helper.wait(timeout=12):
                     raise RuntimeError("The native keyboard helper failed")
@@ -82,8 +121,17 @@ def instrument_tk():
             def observe():
                 status = root.getvar(label["textvariable"])
                 expected = f"[DRY RUN] Would process: {folder / 'test clip.mkv'}"
-                if status == "Preview finished." and expected in output.get("1.0", "end"):
-                    Path(os.environ["JELLYFIN_SMOKE_RESULT"]).touch(exist_ok=False)
+                if status == "Preview finished.":
+                    matched = expected in output.get("1.0", "end")
+                    trace(f"preview finished; expected dry-run row={matched}")
+                    if matched and selected_fixture:
+                        Path(os.environ["JELLYFIN_SMOKE_RESULT"]).touch(exist_ok=False)
+                    root.destroy()
+                elif status.startswith(("Preview failed", "Could not start preview", "Preview cancelled")):
+                    trace(f"terminal preview status: {status}")
+                    root.destroy()
+                elif status == "Preview only. Media files are not changed.":
+                    trace("chooser callback returned without starting preview")
                     root.destroy()
                 else:
                     root.after(100, observe)
@@ -94,6 +142,7 @@ def instrument_tk():
         return root
 
     tk.Tk = root_factory
+    trace(f"installed GUI smoke hook loaded inside PID {os.getpid()} using {sys.executable}")
 
 
 def run_smoke(launcher, folder):
