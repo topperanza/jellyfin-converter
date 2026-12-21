@@ -46,15 +46,23 @@ def send_picker_keys(pid, folder):
             finally:
                 core.CFRelease(event)
 
+    focus_helper = os.environ["JELLYFIN_SMOKE_FOCUS_HELPER"]
+
+    def verify_focus(stage):
+        subprocess.run([focus_helper, str(pid), stage], check=True, timeout=4)
+
     # Target only this test process. Do not post system-wide or use the clipboard.
     time.sleep(2)
+    verify_focus("before-go-to-folder")
     key(5, (1 << 20) | (1 << 17))  # Command+Shift+G: Go to Folder
     time.sleep(1)
+    verify_focus("after-go-to-folder")
     for char in folder:
         key(0, chars=char)
     time.sleep(0.5)
     key(36)
     time.sleep(1)
+    verify_focus("before-final-return")
     key(36)
     trace("keyboard helper posted the final Return to the test process")
 
@@ -115,7 +123,7 @@ def instrument_tk():
             try:
                 button.invoke()  # Production callback still calls the real picker.
             finally:
-                if helper.wait(timeout=12):
+                if helper.wait(timeout=16):
                     raise RuntimeError("The native keyboard helper failed")
 
             def observe():
@@ -146,17 +154,25 @@ def instrument_tk():
 
 
 def run_smoke(launcher, folder):
-    if sys.platform != "darwin" or os.environ.get("GITHUB_ACTIONS") != "true":
+    if (sys.platform != "darwin" or os.environ.get("GITHUB_ACTIONS") != "true"
+            or os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted"):
         raise SystemExit("Native picker test is limited to GitHub-hosted macOS")
     with tempfile.TemporaryDirectory() as temp:
         sandbox = Path(temp)
         result = sandbox / "preview-finished"
+        focus_helper = sandbox / "picker-focus"
+        subprocess.run(
+            ["xcrun", "swiftc", str(Path(__file__).with_name("native_picker_focus.swift")),
+             "-o", str(focus_helper)],
+            check=True, timeout=60,
+        )
         shutil.copyfile(__file__, sandbox / "sitecustomize.py")
         env = os.environ.copy()
         env.pop("PYTHONHOME", None)
         env.update(
             PYTHONPATH=temp, PYTHONDONTWRITEBYTECODE="1",
             JELLYFIN_SMOKE_FOLDER=str(Path(folder).resolve()),
+            JELLYFIN_SMOKE_FOCUS_HELPER=str(focus_helper),
             JELLYFIN_SMOKE_RESULT=str(result)
         )
         subprocess.run([launcher, "--preview-gui"], env=env, check=True, timeout=40)
