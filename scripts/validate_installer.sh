@@ -64,6 +64,56 @@ VERSION="v$(cat "$ROOT/VERSION")"
   test ! -e "$scratch/conversion-logs"
   cmp "$scratch/original.mkv" "$media"
 
+  # Use the packaged GUI bridge with the same folder the conversion will use.
+  # This is headless: it tests the handoff after a folder has been selected,
+  # not the native dialog itself. Conversion remains an explicit CLI action.
+  if ! env -i PATH="$PATH" HOME="$HOME" LC_ALL=C HW_ACCEL=none \
+    PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$INSTALL_ROOT/lib/$VERSION" \
+    OUTROOT="$scratch/converted" LOG_DIR="$scratch/conversion-logs" \
+    python3 - "$scratch/input with spaces" "$INSTALL_ROOT/lib/$VERSION" \
+      >"$scratch/gui-bridge-run.txt" 2>&1 <<'PYTHON'
+import subprocess
+import sys
+from pathlib import Path
+
+from scripts import preview_gui
+
+if preview_gui.ROOT != Path(sys.argv[2]).resolve():
+    raise SystemExit("Preview bridge did not load from the installed package")
+with preview_gui.start_preview(sys.argv[1]) as process:
+    try:
+        output, _ = process.communicate(timeout=30)
+    except subprocess.TimeoutExpired:
+        preview_gui.stop_preview(process)
+        raise
+    print(output, end="")
+    if process.returncode:
+        raise SystemExit(process.returncode)
+PYTHON
+  then
+    cat "$scratch/gui-bridge-run.txt" >&2
+    exit 1
+  fi
+  grep -F "[DRY RUN] Would process: $media" "$scratch/gui-bridge-run.txt" ||
+    { cat "$scratch/gui-bridge-run.txt" >&2; exit 1; }
+  test ! -e "$scratch/converted"
+  test ! -e "$scratch/conversion-logs"
+  cmp "$scratch/original.mkv" "$media"
+
+  native_picker_status=0
+  if [[ "${JELLYFIN_NATIVE_PICKER_SMOKE:-0}" == 1 ]]; then
+    OUTROOT="$scratch/converted" LOG_DIR="$scratch/conversion-logs" HW_ACCEL=none \
+      python3 "$ROOT/tests/native_picker_smoke.py" \
+        "$INSTALL_ROOT/bin/jellyfin-converter" "$scratch/input with spaces" ||
+      native_picker_status=$?
+    if [[ "$native_picker_status" != 0 ]]; then
+      echo "Native picker failed; running installed CLI conversion as an independent control" >&2
+    fi
+    test ! -e "$scratch/converted"
+    test ! -e "$scratch/conversion-logs"
+    cmp "$scratch/original.mkv" "$media"
+  fi
+
   installed_cli --no-dry-run -- "$scratch/input with spaces" >"$scratch/real-run.txt" 2>&1 ||
     { cat "$scratch/real-run.txt" >&2; exit 1; }
   grep -F 'Mode: dry=0 delete=0' "$scratch/real-run.txt"
@@ -88,6 +138,13 @@ if "matroska" not in info["format_name"].split(",") or not 0.95 <= float(info["d
     raise SystemExit(f"Unexpected installed output format or duration: {info}")
 print("Installed CLI: one-second H.264 Matroska verified; source unchanged")
 PYTHON
+
+  ffmpeg -nostdin -v error -xerror -i "$output" -map 0:v:0 -f null -
+  if [[ "$native_picker_status" != 0 ]]; then
+    echo "Independent installed CLI control: output decoded; source unchanged"
+  else
+    echo "Packaged preview bridge to explicit CLI conversion: output decoded; source unchanged"
+  fi
 
   # Verify a fresh process honors the prior successful run, instead of just
   # emitting another valid encode. Freeze mtime to catch in-place rewriting.
@@ -364,6 +421,10 @@ STUB
 
 
 
+  if [[ "$native_picker_status" != 0 ]]; then
+    echo "ERROR: Native picker remains unverified; independent CLI checks did not waive it" >&2
+    exit "$native_picker_status"
+  fi
 )
 
 echo "Installer validation passed"
