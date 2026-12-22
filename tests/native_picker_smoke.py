@@ -48,8 +48,8 @@ def send_picker_keys(pid, folder):
 
     focus_helper = os.environ["JELLYFIN_SMOKE_FOCUS_HELPER"]
 
-    def verify_focus(stage):
-        subprocess.run([focus_helper, str(pid), stage], check=True, timeout=4)
+    def verify_focus(stage, *args):
+        subprocess.run([focus_helper, str(pid), stage, *args], check=True, timeout=4)
 
     # Target only this test process. Do not post system-wide or use the clipboard.
     time.sleep(2)
@@ -60,6 +60,7 @@ def send_picker_keys(pid, folder):
     for char in folder:
         key(0, chars=char)
     time.sleep(0.5)
+    verify_focus("verify-entered-path", folder)
     key(36)
     time.sleep(1)
     verify_focus("before-final-return")
@@ -123,7 +124,7 @@ def instrument_tk():
             try:
                 button.invoke()  # Production callback still calls the real picker.
             finally:
-                if helper.wait(timeout=16):
+                if helper.wait(timeout=22):
                     raise RuntimeError("The native keyboard helper failed")
 
             def observe():
